@@ -18,6 +18,9 @@ state.settings = { shuffle: true, ttsRate: 1, theme: "dark" };
 state.shuffleCache = {}; // { qid: ["C","A","D","B"] } (solo sesión)
 state.review = null;
 state.glossaryFilter = "all";
+state.solvedSubjectId = "ciberdelitos";
+state.solvedOnlyCorrected = false;
+state.solvedSearch = "";
 
 loadState = function () {
   try {
@@ -34,6 +37,7 @@ loadState = function () {
     state.settings = Object.assign({ shuffle: true, ttsRate: 1, theme: "dark" }, s.settings || {});
     if (s.view && s.view !== "search" && s.view !== "review") state.view = s.view;
     if (s.activeTopicKey) state.activeTopicKey = s.activeTopicKey;
+    if (s.solvedSubjectId) state.solvedSubjectId = s.solvedSubjectId;
     if (s.openSubjects) state.openSubjects = Object.assign(state.openSubjects, s.openSubjects);
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.setAttribute("data-theme", state.settings.theme || "dark");
@@ -47,6 +51,7 @@ function progressPayload() {
   return {
     view: state.view,
     activeTopicKey: state.activeTopicKey,
+    solvedSubjectId: state.solvedSubjectId,
     openSubjects: state.openSubjects,
     completedTopics: state.completedTopics,
     userAnswers: state.userAnswers,
@@ -1336,7 +1341,144 @@ renderSidebar = function () {
   );
 };
 
+// ---------- Vista dedicada: Tests Resueltos por Materia (100 preguntas oficiales por materia) ----------
+function openSolvedBank(subjId) {
+  if (subjId) {
+    state.solvedSubjectId = subjId;
+    state.openSubjects[subjId] = true;
+  }
+  state.view = "solved";
+  toggleMobileSidebar(false);
+  saveState();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function setSolvedFilter(onlyCorrected) {
+  state.solvedOnlyCorrected = !!onlyCorrected;
+  renderMain();
+}
+
+function filterSolvedBank(query) {
+  const q = (query || "").toLowerCase().trim();
+  state.solvedSearch = query || "";
+  document.querySelectorAll(".solved-q-wrap").forEach((el) => {
+    el.style.display = !q || el.dataset.search.includes(q) ? "" : "none";
+  });
+}
+
+function printSolvedBank(subjId) {
+  const subj = window.STUDY_DATA.subjects.find((s) => s.id === subjId);
+  if (!subj) return;
+  let html = `<h1>✅ Tests Resueltos — ${escapeHtml(subj.name)}</h1><p class="subj">Las 100 preguntas oficiales UNIR (Temas 1 al 10) con respuestas correctas verificadas y explicación.</p>`;
+  for (const t of subj.topics) {
+    html += `<h2>${escapeHtml(t.title)}</h2>`;
+    for (const q of t.questions) {
+      html += `<div style="margin-bottom:10px; padding:8px; border:1px solid #cbd5e1; border-radius:6px; page-break-inside:avoid;">
+        <p style="margin:0 0 4px;"><b>P${q.num}. ${escapeHtml(q.question)}</b> ${q.corrected_from_attempt ? '<span style="color:#b45309;font-weight:700;">[Corregida del intento]</span>' : ""}</p>
+        <p style="margin:0 0 4px; color:#047857;"><b>✅ ${q.correct}) ${escapeHtml(q.options[q.correct])}</b></p>
+        <p style="margin:0; font-size:11.5px; color:#334155;">${escapeHtml(q.explanation || "")}</p>
+      </div>`;
+    }
+  }
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("Permite las ventanas emergentes para imprimir.");
+    return;
+  }
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Tests Resueltos - ${escapeHtml(subj.name)}</title><style>
+    body{font-family:Segoe UI,Arial,sans-serif;color:#111;max-width:820px;margin:0 auto;padding:24px;line-height:1.45;font-size:12.5px}
+    h1{font-size:20px;color:#065f46;margin:0 0 4px} h2{font-size:15px;border-bottom:2px solid #10b981;padding-bottom:3px;margin-top:18px;color:#065f46}
+    .subj{color:#64748b;margin:0 0 14px}
+  </style></head><body>${html}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
+function renderSolvedBankView() {
+  const subj = window.STUDY_DATA.subjects.find((s) => s.id === state.solvedSubjectId) || window.STUDY_DATA.subjects[0];
+  const color = SUBJECT_COLORS[subj.id] || "#10b981";
+  const correctedCount = subj.topics.reduce(
+    (acc, t) => acc + t.questions.filter((q) => q.corrected_from_attempt).length,
+    0
+  );
+
+  const subjTabs = window.STUDY_DATA.subjects
+    .map(
+      (s) => `
+      <button class="btn ${s.id === subj.id ? "btn-primary" : ""}" onclick="openSolvedBank('${s.id}')">
+        ${SUBJECT_ICONS[s.id]} ${escapeHtml(s.name.split(" ")[0])}
+      </button>`
+    )
+    .join("");
+
+  const topicJumps = subj.topics
+    .map(
+      (t) => `<button class="flow-dot ok" title="${escapeHtml(t.title)}" onclick="scrollToStep('solved-t-${t.num}')">T${t.num}</button>`
+    )
+    .join("");
+
+  let html = `
+    <div class="topic-header-card">
+      <div class="topic-meta-bar">
+        <span class="subject-badge" style="background:${color}22; color:${color}; border:1px solid ${color}55;">
+          ${SUBJECT_ICONS[subj.id]} ${escapeHtml(subj.name)} · Banco de 100 Preguntas Resueltas
+        </span>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+          <button class="btn" onclick="printSolvedBank('${subj.id}')">🖨️ Imprimir / PDF</button>
+          <button class="btn btn-primary" onclick="navigateSimulacro('${subj.id}')">🎯 Resolver Test de esta Materia</button>
+        </div>
+      </div>
+      <h2 class="topic-title-main" style="margin-bottom:0.5rem;">✅ Tests Resueltos para Estudiar — ${escapeHtml(subj.name)}</h2>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:1rem;">
+        Todas las preguntas oficiales de los 10 temas ya respondidas con su <strong>opción correcta verificada</strong> y la explicación oficial de UNIR (incluidas las <strong>${correctedCount}</strong> que estaban falladas en tus intentos originales, ya corregidas).
+      </p>
+      <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.85rem;">
+        ${subjTabs}
+      </div>
+      <div class="test-toolbar" style="margin-bottom:0;">
+        <input class="gl-search" value="${escapeHtml(state.solvedSearch)}" placeholder="Filtrar preguntas o respuestas de esta materia..." oninput="filterSolvedBank(this.value)" />
+        <div class="mode-switch">
+          <button class="${!state.solvedOnlyCorrected ? "active" : ""}" onclick="setSolvedFilter(false)">Todas (100)</button>
+          <button class="${state.solvedOnlyCorrected ? "active" : ""}" onclick="setSolvedFilter(true)">✨ Solo corregidas (${correctedCount})</button>
+        </div>
+        <div class="flow-dots">${topicJumps}</div>
+      </div>
+    </div>
+  `;
+
+  for (const t of subj.topics) {
+    const qs = state.solvedOnlyCorrected ? t.questions.filter((q) => q.corrected_from_attempt) : t.questions;
+    if (!qs.length) continue;
+    html += `
+      <section class="flow-step" id="solved-t-${t.num}">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.85rem; padding-bottom:0.5rem; border-bottom:1px solid var(--border-color);">
+          <h3 style="font-size:1.15rem; font-weight:800; color:var(--accent-emerald); margin:0;">
+            📘 ${escapeHtml(t.title)} (${qs.length} preguntas)
+          </h3>
+          <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="selectTopic('${t.key}')">📖 Ir al resumen del Tema ${t.num}</button>
+        </div>
+    `;
+    for (const q of qs) {
+      const searchBlob = (q.question + " " + Object.values(q.options).join(" ") + " " + (q.explanation || "")).toLowerCase();
+      html += `<div class="solved-q-wrap" data-search="${escapeHtml(searchBlob)}">`;
+      html += questionCard({
+        qid: `solved:${t.key}:${q.num}`,
+        q,
+        label: `T${t.num}·P${q.num}`,
+        studyMode: true,
+        locked: true,
+        onPick: () => ""
+      });
+      html += `</div>`;
+    }
+    html += `</section>`;
+  }
+
+  return html;
+}
+
 const EXTRA_VIEWS = {
+  solved: [renderSolvedBankView, "Tests Resueltos por Materia"],
   review: [renderReviewView, "Repaso de hoy"],
   weak: [renderWeakView, "Mis puntos débiles"],
   glossary: [renderGlossaryView, "Glosario"],
@@ -1367,17 +1509,17 @@ renderDashboard = function () {
   const st = srsStats();
   const tools = `
     <div class="tools-grid">
+      <button class="tool-card" onclick="openSolvedBank('ciberdelitos')"><span>✅</span><b>Tests Resueltos</b><small>500 preguntas para estudiar</small></button>
+      <button class="tool-card" onclick="navigateSimulacro()"><span>🎯</span><b>Test Global</b><small>Para resolver y practicar</small></button>
       <button class="tool-card" onclick="startReview()"><span>🔁</span><b>Repaso de hoy</b><small>${st.due} pendientes · ${st.mastered} dominadas</small></button>
       <button class="tool-card" onclick="goView('weak')"><span>📊</span><b>Puntos débiles</b><small>Qué te cuesta más</small></button>
-      <button class="tool-card" onclick="navigateSimulacro()"><span>⏱</span><b>Examen cronometrado</b><small>Como el examen real</small></button>
       <button class="tool-card" onclick="goView('glossary')"><span>📖</span><b>Glosario</b><small>Siglas y términos</small></button>
       <button class="tool-card" onclick="goView('compare')"><span>⚖️</span><b>Comparativas</b><small>Lo que más se confunde</small></button>
-      <button class="tool-card" onclick="exportProgress()"><span>💾</span><b>Copia de seguridad</b><small>Exportar progreso</small></button>
     </div>`;
   let html = _renderDashboardBase().replace('<div class="kpi-grid">', tools + '<div class="kpi-grid">');
   // botón de imprimir la materia completa en cada tarjeta
   html = html.replace(
-    /(onclick="navigateSimulacro\('(\w+)'\)">\s*🎯 Test Materia\s*<\/button>)/g,
+    /(onclick="navigateSimulacro\('(\w+)'\)">\s*🎯 Resolver Test\s*<\/button>)/g,
     (m, all, id) => `${all}<button class="btn" title="Imprimir resúmenes de la materia" onclick="printSubject('${id}')">🖨️</button>`
   );
   return html;

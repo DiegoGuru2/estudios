@@ -1,4 +1,4 @@
-const CACHE_NAME = "cyberstudy-cache-v3";
+const CACHE_NAME = "cyberstudy-cache-v4";
 const CORE_ASSETS = [
   "./",
   "./index.html",

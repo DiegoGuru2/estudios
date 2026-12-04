@@ -205,6 +205,10 @@ function renderSidebar() {
           <span class="subj-chevron">▶</span>
         </button>
         <div class="subj-topics">
+          <button class="topic-btn ${state.view === "solved" && state.solvedSubjectId === subj.id ? "active" : ""}" style="border:1px solid rgba(16,185,129,0.35); background:${state.view === "solved" && state.solvedSubjectId === subj.id ? "var(--accent-emerald)" : "rgba(16,185,129,0.1)"}; color:${state.view === "solved" && state.solvedSubjectId === subj.id ? "#fff" : "#34d399"}; font-weight:700; margin-bottom:4px;" onclick="openSolvedBank('${subj.id}')">
+            <span>✅ Tests Resueltos (Estudio)</span>
+            <span class="topic-status">100</span>
+          </button>
     `;
 
     for (const t of subj.topics) {
@@ -405,12 +409,15 @@ function renderDashboard() {
     html += `
           </div>
         </div>
-        <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <div style="display:flex; gap:0.45rem; margin-top:0.5rem; flex-wrap:wrap;">
           <button class="btn btn-primary" style="flex:1; justify-content:center;" onclick="selectTopic('${subj.id}_t1', 'teoria')">
-            📖 Estudiar Temas
+            📖 Estudiar
+          </button>
+          <button class="btn btn-success" style="flex:1; justify-content:center;" onclick="openSolvedBank('${subj.id}')">
+            ✅ Tests Resueltos
           </button>
           <button class="btn" style="flex:1; justify-content:center;" onclick="navigateSimulacro('${subj.id}')">
-            🎯 Test Materia
+            🎯 Resolver Test
           </button>
         </div>
       </div>
