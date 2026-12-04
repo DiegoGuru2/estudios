@@ -10,6 +10,7 @@ const SRS_INTERVALS = [1, 3, 7, 14, 30]; // días tras cada acierto consecutivo
 const LETTERS = ["A", "B", "C", "D"];
 
 // ---------- Estado extendido ----------
+state.testMode = "study"; // Por defecto: test resuelto para estudiar dentro de cada tema
 state.srs = {};          // { qid: {box, due, fails, last} }
 state.notes = {};        // { topicKey: "texto" }
 state.audioPos = {};     // { topicKey: { seg: 0, charOffset: 0 } }
@@ -25,7 +26,7 @@ loadState = function () {
     const s = JSON.parse(raw);
     state.completedTopics = s.completedTopics || {};
     state.userAnswers = s.userAnswers || {};
-    state.testMode = s.testMode || "instant";
+    state.testMode = s.testMode || "study";
     state.examSubmitted = s.examSubmitted || {};
     state.srs = s.srs || {};
     state.notes = s.notes || {};
@@ -209,16 +210,23 @@ function questionCard(o) {
   const typeBadge =
     q.type === "tf" ? `<span class="q-type">Verdadero / Falso</span>` :
     q.type === "case" ? `<span class="q-type case">Caso práctico</span>` : "";
+  const correctedBadge =
+    q.corrected_from_attempt
+      ? `<span class="q-type" style="background:rgba(245,158,11,0.18); color:#fbbf24; border-color:rgba(245,158,11,0.45);">✨ Corregida del intento</span>`
+      : "";
 
+  const isStudy = !!o.studyMode;
   const buttons = order
     .map((L, i) => {
       let b = "option-btn";
-      if (reveal) {
+      if (isStudy) {
+        if (L === q.correct) b += " correct";
+      } else if (reveal) {
         if (L === q.correct) b += " correct";
         else if (L === chosen) b += " wrong";
       } else if (chosen === L) b += " selected-exam";
       return `
-        <button class="${b}" ${o.locked ? "disabled" : ""} onclick="${o.onPick(L)}">
+        <button class="${b}" ${o.locked || isStudy ? "disabled" : ""} onclick="${isStudy ? "" : o.onPick(L)}">
           <span class="opt-letter">${LETTERS[i]}</span>
           <span>${escapeHtml(q.options[L])}</span>
         </button>`;
@@ -226,7 +234,14 @@ function questionCard(o) {
     .join("");
 
   let feedback = "";
-  if (reveal) {
+  if (isStudy) {
+    const corrLabel = LETTERS[order.indexOf(q.correct)];
+    feedback = `
+      <div class="q-feedback ok">
+        <strong>✅ Respuesta correcta: ${corrLabel}) ${escapeHtml(q.options[q.correct])}</strong><br/>
+        <span style="color:var(--text-secondary)"><strong>Explicación oficial / Estudio:</strong> ${escapeHtml(q.explanation || "")}</span>
+      </div>`;
+  } else if (reveal) {
     const corrLabel = LETTERS[order.indexOf(q.correct)];
     const chosenLabel = LETTERS[order.indexOf(chosen)];
     feedback = `
@@ -237,27 +252,30 @@ function questionCard(o) {
   }
 
   return `
-    <div class="${cls}">
+    <div class="${isStudy ? "question-card answered-correct" : cls}">
       ${o.header || ""}
       <div class="q-header">
         <span class="q-num-badge">${o.label}</span>
-        <div class="q-title">${typeBadge}${escapeHtml(q.question)}</div>
+        <div class="q-title">${typeBadge}${correctedBadge}${escapeHtml(q.question)}</div>
       </div>
       <div class="options-list">${buttons}</div>
       ${feedback}
     </div>`;
 }
 
-// ---------- Test del tema (oficiales + extra) ----------
+// ---------- Test del tema (resuelto para estudiar por defecto + modo practicar) ----------
 renderTestTab = function (topic) {
   const ansMap = state.userAnswers[topic.key] || {};
+  const isStudy = state.testMode === "study";
   const isExam = state.testMode === "exam";
   const submitted = !!state.examSubmitted[topic.key];
   const reveal = !isExam || submitted;
   const sc = getTopicScore(topic);
 
   let banner;
-  if (sc && reveal) {
+  if (isStudy) {
+    banner = `<span style="font-size:0.88rem; color:var(--accent-emerald); font-weight:700;">📖 Modo Estudio: todas las preguntas aparecen resueltas con su respuesta correcta verificada y explicación oficial.</span>`;
+  } else if (sc && reveal) {
     const grade = ((sc.correct / sc.total) * 10).toFixed(1);
     const c = sc.correct >= 8 ? "var(--accent-emerald)" : sc.correct >= 5 ? "var(--accent-amber)" : "var(--accent-rose)";
     banner = `<span style="font-weight:700;">Oficiales: ${sc.answered}/${sc.total} · Aciertos <span style="color:${c}">${sc.correct}</span> · Nota <span style="color:${c}">${grade}/10</span></span>`;
@@ -271,20 +289,22 @@ renderTestTab = function (topic) {
     <div class="test-toolbar">
       <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
         <div class="mode-switch">
-          <button class="${!isExam ? "active" : ""}" onclick="setTestMode('instant')">⚡ Corrección instantánea</button>
+          <button class="${isStudy ? "active" : ""}" onclick="setTestMode('study')">✅ Resuelto para estudiar</button>
+          <button class="${!isStudy && !isExam ? "active" : ""}" onclick="setTestMode('instant')">⚡ Resolver tema</button>
           <button class="${isExam ? "active" : ""}" onclick="setTestMode('exam')">🎓 Modo examen</button>
         </div>
-        <button class="btn" onclick="toggleShuffle()" title="Cambia el orden de las opciones para no memorizar la letra">
-          🔀 Barajar opciones: <strong>${state.settings.shuffle ? "Sí" : "No"}</strong>
-        </button>
+        ${!isStudy ? `<button class="btn" onclick="toggleShuffle()" title="Cambia el orden de las opciones para no memorizar la letra">
+          🔀 Barajar: <strong>${state.settings.shuffle ? "Sí" : "No"}</strong>
+        </button>` : ""}
         ${banner}
       </div>
-      <div style="display:flex; gap:0.5rem;">
-        ${isExam && !submitted ? `<button class="btn btn-primary" onclick="submitTopicExam('${topic.key}')">✅ Calificar</button>` : ""}
-        <button class="btn" onclick="resetTopicTest('${topic.key}')">🔄 Repetir test</button>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="navigateSimulacro('${topic.key.split('_')[0]}')">🎯 Test Global para Resolver</button>
+        ${isExam && !submitted ? `<button class="btn btn-success" onclick="submitTopicExam('${topic.key}')">✅ Calificar</button>` : ""}
+        ${!isStudy ? `<button class="btn" onclick="resetTopicTest('${topic.key}')">🔄 Repetir test</button>` : ""}
       </div>
     </div>
-    <h4 class="flow-sub">📄 Preguntas oficiales del PDF (${topic.questions.length})</h4>
+    <h4 class="flow-sub">📄 Preguntas oficiales UNIR del Tema ${topic.num} (${topic.questions.length}) ${isStudy ? "— Resueltas y verificadas" : ""}</h4>
   `;
 
   html += topic.questions
@@ -295,6 +315,7 @@ renderTestTab = function (topic) {
         label: `P${q.num}`,
         chosen: ansMap[q.num],
         reveal,
+        studyMode: isStudy,
         locked: !isExam && !!ansMap[q.num],
         onPick: pick(q.num)
       })
@@ -305,9 +326,9 @@ renderTestTab = function (topic) {
   if (extras.length) {
     const es = getExtraScore(topic);
     html += `
-      <h4 class="flow-sub" style="margin-top:2rem;">➕ Preguntas extra de práctica (${extras.length})
+      <h4 class="flow-sub" style="margin-top:2rem;">➕ Preguntas extra de repaso (${extras.length})
         <span style="font-size:0.82rem; color:var(--text-muted); font-weight:600;">
-          — verdadero/falso, casos prácticos y más · ${es.answered ? `${es.correct}/${es.answered} aciertos` : "no cuentan para la nota del tema"}
+          ${isStudy ? "— verdadero/falso y casos prácticos resueltos para estudiar" : `— verdadero/falso y casos prácticos · ${es.answered ? `${es.correct}/${es.answered} aciertos` : "práctica adicional"}`}
         </span>
       </h4>`;
     html += extras
@@ -318,6 +339,7 @@ renderTestTab = function (topic) {
           label: `E${i + 1}`,
           chosen: ansMap[q.num],
           reveal,
+          studyMode: isStudy,
           locked: !isExam && !!ansMap[q.num],
           onPick: pick(q.num)
         })
@@ -652,8 +674,8 @@ renderSimulacroView = function () {
 
   let html = `
     <div class="topic-header-card">
-      <h2 class="topic-title-main" style="margin-bottom:0.5rem;">🎯 Simulacro de examen</h2>
-      <p style="color:var(--text-secondary); margin-bottom:1.25rem;">Mezcla preguntas al azar. Con cronómetro, funciona como el examen real: no ves la corrección hasta entregar.</p>
+      <h2 class="topic-title-main" style="margin-bottom:0.5rem;">🎯 Test Global para Resolver</h2>
+      <p style="color:var(--text-secondary); margin-bottom:1.25rem;">Pon a prueba tus conocimientos respondiendo preguntas al azar (de todas las materias o de la que elijas). Con cronómetro, funciona como el examen real: no ves la corrección hasta entregar.</p>
       <div class="sim-config">
         <label>Materia
           <select class="btn" onchange="updateSimulacroConfig('subjectId', this.value)">

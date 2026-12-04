@@ -178,7 +178,7 @@ function renderSidebar() {
       <span>🏠</span> Panel General de Estudio
     </button>
     <button class="nav-special-btn ${state.view === "simulacro" ? "active" : ""}" onclick="navigateSimulacro()">
-      <span>🎯</span> Simulacro de Examen Global
+      <span>🎯</span> Test Global para Resolver
     </button>
   `;
 
@@ -1320,7 +1320,7 @@ function renderTopicFlow() {
     </section>
 
     <section class="flow-step" id="paso-test">
-      <h3 class="flow-step-title"><span>4</span> Test del tema ${topic.num} — comprueba lo aprendido</h3>
+      <h3 class="flow-step-title"><span>4</span> Test del tema ${topic.num} — ${state.testMode === "study" ? "Resuelto para estudiar" : "Comprueba lo aprendido"}</h3>
       ${renderTestTab(topic)}
     </section>
   `;
