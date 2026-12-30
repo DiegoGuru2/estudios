@@ -1,22 +1,24 @@
-const CACHE_NAME = "cyberstudy-cache-v15";
+const CACHE_NAME = "cyberstudy-cache-v17";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=11",
+  "./styles.css?v=12",
   "./data.js?v=5",
   "./study_pack.js?v=5",
   "./diagrams.js?v=5",
   "./app.js?v=5",
-  "./features.js?v=5",
+  "./features.js?v=13",
   "./planner.js?v=5",
   "./studio.js?v=5",
   "./sync.js?v=5",
-  "./redesign.js?v=5",
+  "./redesign.js?v=13",
   "./audio_manifest.js?v=7",
   "./audio_studio.js?v=11",
   "./qa_audio_manifest.js?v=9",
-  "./test_audio.js?v=11",
+  "./test_audio.js?v=12",
   "./video_classroom.js?v=11",
+  "./pdf_curriculum.js?v=12",
+  "./curriculum_view.js?v=13",
   "./manifest.json",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -30,6 +32,8 @@ const CORE_ASSETS = [
   "./assets/visuals/visual_forensics_lab.jpg",
   "./assets/visuals/visual_web_ssdlc.jpg",
   "./assets/visuals/visual_governance_iso.jpg",
+  "./assets/visuals/visual_gov_cia_policies.jpg",
+  "./assets/visuals/visual_network_crypto_ipsec.jpg",
   "./assets/visuals/visual_cyberlaw_justice.jpg"
 ];
 

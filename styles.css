@@ -5069,3 +5069,241 @@ body.modal-lock {
   padding: 0.45rem 0.75rem;
   transition: all 0.25s ease;
 }
+
+/* =====================================================================
+   v5.0 — TEMARIO PDF COMPLETO + COBERTURA 100% TEST + FIGURAS OFICIALES
+   ===================================================================== */
+.pdf-boost-box,
+.pdf-figs-box,
+.pdf-curriculum-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 1.25rem 1.4rem;
+  margin-top: 1.35rem;
+  margin-bottom: 1.35rem;
+  box-shadow: var(--shadow-sm);
+}
+.pdf-boost-box {
+  border-color: rgba(20, 184, 166, 0.4);
+  background: linear-gradient(155deg, rgba(20, 184, 166, 0.08), var(--bg-card) 45%);
+}
+.pdf-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.pdf-kicker {
+  display: inline-block;
+  font-size: 0.69rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+  margin-bottom: 0.2rem;
+}
+.pdf-box-head h4 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.28;
+  margin-bottom: 0.2rem;
+}
+.pdf-box-head p {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+.pdf-boost-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.85rem;
+}
+.pdf-boost-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  transition: border-color 0.16s ease;
+}
+.pdf-boost-card:hover {
+  border-color: var(--accent-primary);
+}
+.pdf-boost-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pdf-src-pill {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.pdf-src-pill.model {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+  border-color: rgba(251, 113, 133, 0.4);
+}
+.pdf-src-pill.prof {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+[data-theme="light"] .pdf-src-pill { color: #047857; }
+[data-theme="light"] .pdf-src-pill.model { color: #be123c; }
+[data-theme="light"] .pdf-src-pill.prof { color: #b45309; }
+.pdf-boost-card h5 {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.32;
+  color: var(--text-primary);
+  margin: 0;
+}
+.pdf-boost-card p {
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin: 0;
+}
+.pdf-spk-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--accent-primary);
+  font-size: 0.71rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pdf-spk-btn:hover {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: #ffffff;
+}
+.pdf-spk-btn.on {
+  background: #f43f5e;
+  border-color: #fb7185;
+  color: #ffffff;
+}
+
+/* Galería de Figuras Oficiales del PDF UNIR */
+.pdf-figs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.95rem;
+}
+.pdf-fig-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+  margin: 0;
+}
+.pdf-fig-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-primary);
+}
+.pdf-fig-frame {
+  position: relative;
+  background: #ffffff;
+  padding: 0.55rem;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.pdf-fig-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.pdf-fig-zoom {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(5, 7, 14, 0.8);
+  color: #ffffff;
+}
+.pdf-fig-card figcaption {
+  padding: 0.65rem 0.8rem;
+  font-size: 0.77rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+/* Acordeón de Secciones Oficiales del PDF */
+.pdf-sec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.pdf-sec-item {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.pdf-sec-item[open] {
+  border-color: rgba(20, 184, 166, 0.42);
+}
+.pdf-sec-item summary {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  list-style: none;
+}
+.pdf-sec-item summary::-webkit-details-marker {
+  display: none;
+}
+.pdf-sec-title::before {
+  content: "▸ ";
+  color: var(--accent-primary);
+}
+.pdf-sec-item[open] .pdf-sec-title::before {
+  content: "▾ ";
+}
+.pdf-sec-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pdf-sec-body {
+  padding: 0.25rem 1rem 1rem;
+  border-top: 1px solid var(--border-color);
+}
+.pdf-sec-body p {
+  font-size: calc(0.89rem * var(--reading-scale, 1));
+  line-height: 1.68;
+  color: var(--text-secondary);
+  margin: 0 0 0.7rem;
+}
+.pdf-sec-body p:last-child {
+  margin-bottom: 0;
+}

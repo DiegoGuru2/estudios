@@ -559,4 +559,30 @@
       _origCloseTestModal();
     };
   }
+
+  const _origRenderHookQA = window.renderTestModalHook;
+  if (typeof _origRenderHookQA === "function") {
+    window.renderTestModalHook = function () {
+      _origRenderHookQA();
+      injectTestAudioToolbar();
+    };
+  }
+
+  const _origShuffleChangedQA = window.onShuffleChanged;
+  if (typeof _origShuffleChangedQA === "function") {
+    window.onShuffleChanged = function () {
+      stopQaFeedbackAudio();
+      _origShuffleChangedQA();
+      injectTestAudioToolbar();
+    };
+  }
+
+  const _origPosResetQA = window.testModalPosReset;
+  if (typeof _origPosResetQA === "function") {
+    window.testModalPosReset = function () {
+      stopQaFeedbackAudio();
+      _origPosResetQA();
+      injectTestAudioToolbar();
+    };
+  }
 })();

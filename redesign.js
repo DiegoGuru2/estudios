@@ -183,6 +183,7 @@
   };
 
   window.tmSwitchKind = function (kind) {
+    const prevKind = testModal.kind;
     testModal.kind = kind;
     testModal.pos = 0;
     if (kind === "topic_solved") {
@@ -190,7 +191,7 @@
       testModal.viewLayout = "list";
     } else {
       if (state.testMode === "study") state.testMode = "instant";
-      testModal.viewLayout = "stepper";
+      if (prevKind === "topic_solved") testModal.viewLayout = "stepper";
     }
     renderTestModal();
   };
@@ -261,7 +262,11 @@
     const isExam = !isStudy && state.testMode === "exam";
     const submitted = !!state.examSubmitted[topic.key];
     const reveal = isStudy || !isExam || submitted;
-    const qs = isExtra ? topic.extra_questions || [] : topic.questions || [];
+    const rawQs = isExtra ? topic.extra_questions || [] : topic.questions || [];
+    const qs =
+      !isStudy && typeof getShuffledQuestionList === "function"
+        ? getShuffledQuestionList(`${testModal.kind}:${topic.key}`, rawQs)
+        : rawQs;
     const total = qs.length;
     if (testModal.pos >= total) testModal.pos = Math.max(0, total - 1);
 
@@ -293,7 +298,7 @@
       questionCard({
         qid: `${topic.key}:${q.num}`,
         q,
-        label: isExtra ? `E${i + 1}` : `P${q.num}`,
+        label: isExtra ? `E${i + 1}` : !isStudy && state.settings.shuffle ? `P${i + 1}` : `P${q.num}`,
         chosen: ansMap[q.num],
         reveal,
         studyMode: isStudy,
@@ -350,9 +355,10 @@
             <button class="${testModal.viewLayout === "stepper" ? "active" : ""}" onclick="tmSetLayout('stepper')">🎯 1 a 1</button>
             <button class="${testModal.viewLayout === "list" ? "active" : ""}" onclick="tmSetLayout('list')">📋 Lista</button>
           </div>
-          ${!isStudy ? `<button class="btn" style="padding:4px 9px; font-size:0.75rem;" onclick="toggleShuffle(); renderTestModalHook();">🔀 ${state.settings.shuffle ? "Barajado" : "Orden fijo"}</button>` : ""}
+          ${!isStudy ? `<button class="btn ${state.settings.shuffle ? "btn-soft-cyan" : ""}" style="padding:4px 9px; font-size:0.75rem;" onclick="toggleShuffle(); renderTestModalHook();" title="Baraja el orden de TODAS las preguntas y TODAS las opciones">🔀 ${state.settings.shuffle ? "Barajado (Todo)" : "Orden fijo"}</button>` : ""}
+          ${!isStudy && state.settings.shuffle ? `<button class="btn" style="padding:4px 9px; font-size:0.75rem;" onclick="reshuffleAll(); testModalPosReset();" title="Generar un nuevo orden aleatorio de todas las preguntas y opciones">🎲 Re-barajar</button>` : ""}
           ${isExam && !submitted ? `<button class="btn btn-success" style="padding:4px 10px; font-size:0.75rem;" onclick="submitTopicExam('${topic.key}'); renderTestModalHook();">✅ Calificar</button>` : ""}
-          ${!isStudy ? `<button class="btn" style="padding:4px 9px; font-size:0.75rem;" onclick="resetTopicTest('${topic.key}'); testModalPosReset();">🔄 Reiniciar</button>` : ""}
+          ${!isStudy ? `<button class="btn" style="padding:4px 9px; font-size:0.75rem;" onclick="resetTopicTest('${topic.key}'); if(state.settings.shuffle) reshuffleAll(); testModalPosReset();">🔄 Reiniciar</button>` : ""}
         </div>
 
         <div class="tm-progress-row">
@@ -383,6 +389,15 @@
 
   window.renderTestModalHook = function () {
     if (testModal.open) renderTestModal();
+  };
+  window.onShuffleChanged = function () {
+    if (testModal.open) {
+      testModal.pos = 0;
+      if (testModal.kind === "global_test" && state.settings.shuffle && state.simulacro && state.simulacro.qids) {
+        state.simulacro.qids = shuffleNonIdentity(state.simulacro.qids);
+      }
+      renderTestModal();
+    }
   };
   window.testModalPosReset = function () {
     testModal.pos = 0;
@@ -569,7 +584,8 @@
             <button class="${testModal.viewLayout === "stepper" ? "active" : ""}" onclick="tmSetLayout('stepper')">🎯 1 a 1</button>
             <button class="${testModal.viewLayout === "list" ? "active" : ""}" onclick="tmSetLayout('list')">📋 Lista</button>
           </div>
-          <button class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem;" onclick="generateSimulacroQuestions(); testModalPosReset();">🎲 Nuevo</button>
+          <button class="btn ${state.settings.shuffle ? "btn-soft-cyan" : ""}" style="padding:4px 9px; font-size:0.75rem;" onclick="toggleShuffle(); renderTestModalHook();" title="Baraja opciones y preguntas en todos los tests">🔀 ${state.settings.shuffle ? "Barajado" : "Orden fijo"}</button>
+          <button class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem;" onclick="generateSimulacroQuestions(); if(state.settings.shuffle) state.shuffleCache={}; testModalPosReset();">🎲 Nuevo</button>
           ${!sim.submitted ? `<button class="btn btn-success" style="padding:4px 9px; font-size:0.75rem;" onclick="submitSimulacro(false); renderTestModalHook();">📤 Entregar</button>` : ""}
         </div>
 

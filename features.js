@@ -126,25 +126,73 @@ function shuffleArr(arr) {
   return a;
 }
 
-// No se barajan las preguntas cuyas opciones dependen de la posición ("Todas las anteriores", "A y B"...)
-function canShuffle(q) {
-  if (q.type === "tf") return false;
-  return !Object.values(q.options).some((v) =>
-    /anteriores|ninguna de las|todas las|ambas|\b[A-D]\s*(y|e|o)\s*[A-D]\b|respuestas?\s+[A-D]\b/i.test(v)
+function shuffleNonIdentity(arr) {
+  if (arr.length < 2) return arr.slice();
+  for (let tries = 0; tries < 8; tries++) {
+    const out = shuffleArr(arr);
+    if (out.some((v, idx) => v !== arr[idx])) return out;
+  }
+  return arr.slice(1).concat(arr[0]);
+}
+
+// Solo bloquea barajado de opciones en V/F o cuando una opción cita letras fijas ("A y B", "respuestas B y C").
+// Para "Todas las anteriores" / "Ninguna de las anteriores" / "Ambas", fija esa opción al final y SÍ baraja todas las demás!
+function hasFixedLetterRef(q) {
+  if (!q || !q.options) return true;
+  if (q.type === "tf") return true;
+  return Object.values(q.options).some((v) =>
+    /\b[A-D]\s*(?:y|e|o)\s*[A-D]\b|respuestas?\s+[A-D]\b/i.test(String(v || ""))
   );
 }
 
+function isAnchorOptionText(v) {
+  return /(?:todas|ninguna|ambas)\s+(?:de\s+)?(?:las\s+)?(?:anteriores|opciones|respuestas|son\s+correctas)|^ninguna(?:\s+es\s+correcta)?\.?$/i.test(
+    String(v || "").trim()
+  );
+}
+
+function canShuffle(q) {
+  return !hasFixedLetterRef(q);
+}
+
 function getOrder(qid, q) {
-  const letters = Object.keys(q.options).sort();
-  if (!state.settings.shuffle || !canShuffle(q)) return letters;
-  if (!state.shuffleCache[qid]) state.shuffleCache[qid] = shuffleArr(letters);
+  const letters = Object.keys((q && q.options) || {}).sort();
+  if (!state.settings.shuffle || hasFixedLetterRef(q) || letters.length < 2) return letters;
+  if (!state.shuffleCache[qid]) {
+    const anchors = letters.filter((L) => isAnchorOptionText(q.options[L]));
+    const movable = letters.filter((L) => !isAnchorOptionText(q.options[L]));
+    if (movable.length >= 2) {
+      state.shuffleCache[qid] = shuffleNonIdentity(movable).concat(anchors);
+    } else {
+      state.shuffleCache[qid] = letters;
+    }
+  }
   return state.shuffleCache[qid];
+}
+
+function getShuffledQuestionList(scopeKey, qs) {
+  if (!Array.isArray(qs) || qs.length < 2 || !state.settings.shuffle) return qs || [];
+  const ck = `qord:${scopeKey}:${qs.length}`;
+  if (!state.shuffleCache[ck] || state.shuffleCache[ck].length !== qs.length) {
+    const idxs = qs.map((_, i) => i);
+    state.shuffleCache[ck] = shuffleNonIdentity(idxs);
+  }
+  return state.shuffleCache[ck].map((i) => qs[i]).filter(Boolean);
 }
 
 function toggleShuffle() {
   state.settings.shuffle = !state.settings.shuffle;
   state.shuffleCache = {};
   saveState();
+  if (typeof window.onShuffleChanged === "function") window.onShuffleChanged();
+  renderMain();
+}
+
+function reshuffleAll() {
+  state.settings.shuffle = true;
+  state.shuffleCache = {};
+  saveState();
+  if (typeof window.onShuffleChanged === "function") window.onShuffleChanged();
   renderMain();
 }
 
@@ -1719,20 +1767,22 @@ async function downloadStandaloneApp() {
         }
       } catch (e) {}
     }
-    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp, redJsResp, audManResp, audStudResp, qaManResp, testAudResp, vidClassResp] = await Promise.all([
+    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp, redJsResp, audManResp, audStudResp, qaManResp, testAudResp, vidClassResp, pdfCurResp, curViewResp] = await Promise.all([
       fetch("app.js?v=5").then((r) => r.text()).catch(() => ""),
-      fetch("features.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("features.js?v=13").then((r) => r.text()).catch(() => ""),
       fetch("study_pack.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("diagrams.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("planner.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("studio.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("sync.js?v=5").then((r) => r.text()).catch(() => ""),
-      fetch("redesign.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("redesign.js?v=13").then((r) => r.text()).catch(() => ""),
       fetch("audio_manifest.js?v=7").then((r) => r.text()).catch(() => ""),
       fetch("audio_studio.js?v=11").then((r) => r.text()).catch(() => ""),
       fetch("qa_audio_manifest.js?v=9").then((r) => r.text()).catch(() => ""),
-      fetch("test_audio.js?v=11").then((r) => r.text()).catch(() => ""),
-      fetch("video_classroom.js?v=11").then((r) => r.text()).catch(() => "")
+      fetch("test_audio.js?v=12").then((r) => r.text()).catch(() => ""),
+      fetch("video_classroom.js?v=11").then((r) => r.text()).catch(() => ""),
+      fetch("pdf_curriculum.js?v=12").then((r) => r.text()).catch(() => ""),
+      fetch("curriculum_view.js?v=13").then((r) => r.text()).catch(() => "")
     ]);
 
     const bodyClone = document.body.cloneNode(true);
@@ -1775,6 +1825,8 @@ async function downloadStandaloneApp() {
   <script>${qaManResp}<\/script>
   <script>${testAudResp}<\/script>
   <script>${vidClassResp}<\/script>
+  <script>${pdfCurResp}<\/script>
+  <script>${curViewResp}<\/script>
 </body>
 </html>`;
 
