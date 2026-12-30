@@ -415,6 +415,7 @@
       studioAudio.pause();
     }
   }
+  window.pauseStudioAudioIfPlaying = stopStudioAudio;
 
   // ---------- Motor Navegador Mejorado (Frase por Frase + Normalizador Español) ----------
   const browserQueue = {

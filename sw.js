@@ -1,8 +1,8 @@
-const CACHE_NAME = "cyberstudy-cache-v12";
+const CACHE_NAME = "cyberstudy-cache-v14";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=7",
+  "./styles.css?v=10",
   "./data.js?v=5",
   "./study_pack.js?v=5",
   "./diagrams.js?v=5",
@@ -14,6 +14,9 @@ const CORE_ASSETS = [
   "./redesign.js?v=5",
   "./audio_manifest.js?v=7",
   "./audio_studio.js?v=8",
+  "./qa_audio_manifest.js?v=9",
+  "./test_audio.js?v=9",
+  "./video_classroom.js?v=9",
   "./manifest.json",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -47,9 +50,24 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (event.request.url.includes("api.github.com")) return;
-  // Peticiones Range de streaming van directo a red; peticiones normales de MP3 se cachean bajo demanda para offline
+  // Peticiones Range de streaming van directo a red
   if (event.request.headers.has("range")) {
     event.respondWith(fetch(event.request));
+    return;
+  }
+  // Navegación HTML siempre network-first para recibir nuevas versiones al instante sin caché obsoleta
+  if (event.request.mode === "navigate" || event.request.url.endsWith("/") || event.request.url.endsWith("index.html")) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResp) => {
+          if (networkResp && networkResp.status === 200) {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return networkResp;
+        })
+        .catch(() => caches.match(event.request))
+    );
     return;
   }
   event.respondWith(
