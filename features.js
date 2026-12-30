@@ -1719,7 +1719,7 @@ async function downloadStandaloneApp() {
         }
       } catch (e) {}
     }
-    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp, redJsResp] = await Promise.all([
+    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp, redJsResp, audManResp, audStudResp] = await Promise.all([
       fetch("app.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("features.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("study_pack.js?v=5").then((r) => r.text()).catch(() => ""),
@@ -1727,7 +1727,9 @@ async function downloadStandaloneApp() {
       fetch("planner.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("studio.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("sync.js?v=5").then((r) => r.text()).catch(() => ""),
-      fetch("redesign.js?v=5").then((r) => r.text()).catch(() => "")
+      fetch("redesign.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("audio_manifest.js?v=7").then((r) => r.text()).catch(() => ""),
+      fetch("audio_studio.js?v=8").then((r) => r.text()).catch(() => "")
     ]);
 
     const bodyClone = document.body.cloneNode(true);
@@ -1765,6 +1767,8 @@ async function downloadStandaloneApp() {
   <script>${studJsResp}<\/script>
   <script>${syncJsResp}<\/script>
   <script>${redJsResp}<\/script>
+  <script>${audManResp}<\/script>
+  <script>${audStudResp}<\/script>
 </body>
 </html>`;
 

@@ -1,8 +1,8 @@
-const CACHE_NAME = "cyberstudy-cache-v10";
+const CACHE_NAME = "cyberstudy-cache-v12";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=6",
+  "./styles.css?v=7",
   "./data.js?v=5",
   "./study_pack.js?v=5",
   "./diagrams.js?v=5",
@@ -12,6 +12,8 @@ const CORE_ASSETS = [
   "./studio.js?v=5",
   "./sync.js?v=5",
   "./redesign.js?v=5",
+  "./audio_manifest.js?v=7",
+  "./audio_studio.js?v=8",
   "./manifest.json",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -45,6 +47,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (event.request.url.includes("api.github.com")) return;
+  // Peticiones Range de streaming van directo a red; peticiones normales de MP3 se cachean bajo demanda para offline
+  if (event.request.headers.has("range")) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
