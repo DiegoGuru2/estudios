@@ -1719,14 +1719,15 @@ async function downloadStandaloneApp() {
         }
       } catch (e) {}
     }
-    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp] = await Promise.all([
-      fetch("app.js?v=4").then((r) => r.text()).catch(() => ""),
-      fetch("features.js?v=4").then((r) => r.text()).catch(() => ""),
-      fetch("study_pack.js?v=4").then((r) => r.text()).catch(() => ""),
-      fetch("diagrams.js?v=4").then((r) => r.text()).catch(() => ""),
-      fetch("planner.js?v=4").then((r) => r.text()).catch(() => ""),
-      fetch("studio.js?v=4").then((r) => r.text()).catch(() => ""),
-      fetch("sync.js?v=4").then((r) => r.text()).catch(() => "")
+    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp, redJsResp] = await Promise.all([
+      fetch("app.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("features.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("study_pack.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("diagrams.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("planner.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("studio.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("sync.js?v=5").then((r) => r.text()).catch(() => ""),
+      fetch("redesign.js?v=5").then((r) => r.text()).catch(() => "")
     ]);
 
     const bodyClone = document.body.cloneNode(true);
@@ -1742,7 +1743,7 @@ async function downloadStandaloneApp() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>CyberStudy Studio Portátil — 5 Materias · 50 Temas · Plan Exámenes Feb 2027</title>
+  <title>CyberStudy Aether Portátil — 5 Materias · 50 Temas · Plan Exámenes Feb 2027</title>
   <style>${cssText}</style>
   <script>
     window.EMBEDDED_PROGRESS = ${embeddedProgress};
@@ -1763,6 +1764,7 @@ async function downloadStandaloneApp() {
   <script>${planJsResp}<\/script>
   <script>${studJsResp}<\/script>
   <script>${syncJsResp}<\/script>
+  <script>${redJsResp}<\/script>
 </body>
 </html>`;
 

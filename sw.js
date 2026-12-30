@@ -1,16 +1,17 @@
-const CACHE_NAME = "cyberstudy-cache-v8";
+const CACHE_NAME = "cyberstudy-cache-v10";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4",
-  "./data.js?v=4",
-  "./study_pack.js?v=4",
-  "./diagrams.js?v=4",
-  "./app.js?v=4",
-  "./features.js?v=4",
-  "./planner.js?v=4",
-  "./studio.js?v=4",
-  "./sync.js?v=4",
+  "./styles.css?v=6",
+  "./data.js?v=5",
+  "./study_pack.js?v=5",
+  "./diagrams.js?v=5",
+  "./app.js?v=5",
+  "./features.js?v=5",
+  "./planner.js?v=5",
+  "./studio.js?v=5",
+  "./sync.js?v=5",
+  "./redesign.js?v=5",
   "./manifest.json",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -18,7 +19,13 @@ const CORE_ASSETS = [
   "./assets/subjects/forense.jpg",
   "./assets/subjects/sistemas.jpg",
   "./assets/subjects/gobierno.jpg",
-  "./assets/subjects/ciberdelitos.jpg"
+  "./assets/subjects/ciberdelitos.jpg",
+  "./assets/visuals/hero_academy.jpg",
+  "./assets/visuals/visual_network_dmz.jpg",
+  "./assets/visuals/visual_forensics_lab.jpg",
+  "./assets/visuals/visual_web_ssdlc.jpg",
+  "./assets/visuals/visual_governance_iso.jpg",
+  "./assets/visuals/visual_cyberlaw_justice.jpg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -37,7 +44,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  if (event.request.url.includes("api.github.com")) return; // Nunca cachear llamadas de sincronización
+  if (event.request.url.includes("api.github.com")) return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
