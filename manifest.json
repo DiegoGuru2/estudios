@@ -1,12 +1,12 @@
 {
-  "name": "CyberStudy Hub — Máster en Ciberseguridad",
+  "name": "CyberStudy Hub — Máster en Ciberseguridad UNIR",
   "short_name": "CyberStudy",
-  "description": "Plataforma interactiva de estudio en Ciberseguridad: 5 materias, 50 temas, 1000 preguntas de test, casos prácticos, audio-clase y repaso espaciado.",
+  "description": "Plataforma integral de preparación de exámenes UNIR Feb 2027: 5 materias, 50 temas con guías en 60s, cronograma interactivo, chuletas express, 25 casos de desarrollo y 1.030 tests.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0f19",
+  "background_color": "#060913",
   "theme_color": "#3b82f6",
   "icons": [
     {

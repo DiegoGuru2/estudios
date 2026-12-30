@@ -1,14 +1,24 @@
-const CACHE_NAME = "cyberstudy-cache-v4";
+const CACHE_NAME = "cyberstudy-cache-v8";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
-  "./features.js",
-  "./data.js",
+  "./styles.css?v=4",
+  "./data.js?v=4",
+  "./study_pack.js?v=4",
+  "./diagrams.js?v=4",
+  "./app.js?v=4",
+  "./features.js?v=4",
+  "./planner.js?v=4",
+  "./studio.js?v=4",
+  "./sync.js?v=4",
   "./manifest.json",
   "./assets/icon-192.png",
-  "./assets/icon-512.png"
+  "./assets/icon-512.png",
+  "./assets/subjects/redes.jpg",
+  "./assets/subjects/forense.jpg",
+  "./assets/subjects/sistemas.jpg",
+  "./assets/subjects/gobierno.jpg",
+  "./assets/subjects/ciberdelitos.jpg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -27,6 +37,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (event.request.url.includes("api.github.com")) return; // Nunca cachear llamadas de sincronización
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)

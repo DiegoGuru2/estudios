@@ -213,6 +213,8 @@ function questionCard(o) {
   if (reveal) cls += ok ? " answered-correct" : " answered-wrong";
 
   const typeBadge =
+    q.sourceTag === "EXAMEN-EJEMPLO" ? `<span class="q-type exam-model">🎯 Examen Modelo UNIR</span>` :
+    q.sourceTag === "ENCUESTA-DOCENTE" ? `<span class="q-type prof-quiz">📋 Encuesta Docente</span>` :
     q.type === "tf" ? `<span class="q-type">Verdadero / Falso</span>` :
     q.type === "case" ? `<span class="q-type case">Caso práctico</span>` : "";
   const correctedBadge =
@@ -1447,7 +1449,9 @@ function renderSolvedBankView() {
   `;
 
   for (const t of subj.topics) {
-    const qs = state.solvedOnlyCorrected ? t.questions.filter((q) => q.corrected_from_attempt) : t.questions;
+    const profExtras = (t.extra_questions || []).filter((q) => q.sourceTag);
+    const baseQs = t.questions.concat(profExtras);
+    const qs = state.solvedOnlyCorrected ? baseQs.filter((q) => q.corrected_from_attempt) : baseQs;
     if (!qs.length) continue;
     html += `
       <section class="flow-step" id="solved-t-${t.num}">
@@ -1690,7 +1694,7 @@ function flashSavePill() {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, "0");
   const mm = String(now.getMinutes()).padStart(2, "0");
-  pill.innerHTML = `💾 <span class="hide-sm">Guardado ${hh}:${mm}</span>`;
+  pill.innerHTML = `💾 <span class="hide-lg">Guardado ${hh}:${mm}</span>`;
   pill.classList.add("saved-flash");
   setTimeout(() => pill.classList.remove("saved-flash"), 700);
 }
@@ -1715,9 +1719,14 @@ async function downloadStandaloneApp() {
         }
       } catch (e) {}
     }
-    const [appJsResp, featJsResp] = await Promise.all([
-      fetch("app.js").then((r) => r.text()).catch(() => ""),
-      fetch("features.js").then((r) => r.text()).catch(() => "")
+    const [appJsResp, featJsResp, packJsResp, diagJsResp, planJsResp, studJsResp, syncJsResp] = await Promise.all([
+      fetch("app.js?v=4").then((r) => r.text()).catch(() => ""),
+      fetch("features.js?v=4").then((r) => r.text()).catch(() => ""),
+      fetch("study_pack.js?v=4").then((r) => r.text()).catch(() => ""),
+      fetch("diagrams.js?v=4").then((r) => r.text()).catch(() => ""),
+      fetch("planner.js?v=4").then((r) => r.text()).catch(() => ""),
+      fetch("studio.js?v=4").then((r) => r.text()).catch(() => ""),
+      fetch("sync.js?v=4").then((r) => r.text()).catch(() => "")
     ]);
 
     const bodyClone = document.body.cloneNode(true);
@@ -1733,7 +1742,7 @@ async function downloadStandaloneApp() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>CyberStudy Hub Portátil — 5 Materias · 50 Temas · 1000 Tests</title>
+  <title>CyberStudy Studio Portátil — 5 Materias · 50 Temas · Plan Exámenes Feb 2027</title>
   <style>${cssText}</style>
   <script>
     window.EMBEDDED_PROGRESS = ${embeddedProgress};
@@ -1747,8 +1756,13 @@ async function downloadStandaloneApp() {
 <body>
   ${bodyClone.innerHTML}
   <script>window.STUDY_DATA = ${embeddedData};<\/script>
+  <script>${packJsResp}<\/script>
+  <script>${diagJsResp}<\/script>
   <script>${appJsResp}<\/script>
   <script>${featJsResp}<\/script>
+  <script>${planJsResp}<\/script>
+  <script>${studJsResp}<\/script>
+  <script>${syncJsResp}<\/script>
 </body>
 </html>`;
 
