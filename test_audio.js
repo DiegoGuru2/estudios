@@ -100,7 +100,8 @@
     playingKey: null, // `${topicKey}:${qNum}`
     stopAt: null,
     seq: 0,
-    onDoneChain: null
+    onDoneChain: null,
+    rafWatch: null
   };
 
   function updateQaButtonsUI() {
@@ -117,32 +118,9 @@
     }
   }
 
-  window.stopQaFeedbackAudio = function () {
-    qaPlayState.seq++;
-    qaPlayState.playingKey = null;
-    qaPlayState.stopAt = null;
-    qaPlayState.onDoneChain = null;
-    if (!qaAudio.paused) qaAudio.pause();
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
-    updateQaButtonsUI();
-  };
-
-  qaAudio.addEventListener("timeupdate", () => {
-    if (qaPlayState.stopAt !== null && qaAudio.currentTime >= qaPlayState.stopAt) {
-      qaAudio.pause();
-      qaPlayState.stopAt = null;
-      if (typeof qaPlayState.onDoneChain === "function") {
-        const fn = qaPlayState.onDoneChain;
-        qaPlayState.onDoneChain = null;
-        fn();
-      } else {
-        qaPlayState.playingKey = null;
-        updateQaButtonsUI();
-      }
-    }
-  });
-
-  qaAudio.addEventListener("ended", () => {
+  function finishCurrentQaClip() {
+    cancelAnimationFrame(qaPlayState.rafWatch);
+    qaPlayState.rafWatch = null;
     qaPlayState.stopAt = null;
     if (typeof qaPlayState.onDoneChain === "function") {
       const fn = qaPlayState.onDoneChain;
@@ -152,6 +130,50 @@
       qaPlayState.playingKey = null;
       updateQaButtonsUI();
     }
+  }
+
+  // Vigilante a 60fps (~16ms de precisión) para cortar exactamente antes de la siguiente pregunta sin fuga de sílabas
+  function watchQaStop() {
+    if (qaPlayState.stopAt === null || qaAudio.paused) {
+      qaPlayState.rafWatch = null;
+      return;
+    }
+    if (qaAudio.currentTime >= qaPlayState.stopAt - 0.04) {
+      qaAudio.pause();
+      finishCurrentQaClip();
+      return;
+    }
+    qaPlayState.rafWatch = requestAnimationFrame(watchQaStop);
+  }
+
+  window.stopQaFeedbackAudio = function () {
+    qaPlayState.seq++;
+    qaPlayState.playingKey = null;
+    qaPlayState.stopAt = null;
+    qaPlayState.onDoneChain = null;
+    cancelAnimationFrame(qaPlayState.rafWatch);
+    qaPlayState.rafWatch = null;
+    if (!qaAudio.paused) qaAudio.pause();
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    updateQaButtonsUI();
+  };
+
+  qaAudio.addEventListener("play", () => {
+    if (qaPlayState.stopAt !== null) {
+      cancelAnimationFrame(qaPlayState.rafWatch);
+      qaPlayState.rafWatch = requestAnimationFrame(watchQaStop);
+    }
+  });
+
+  qaAudio.addEventListener("timeupdate", () => {
+    if (qaPlayState.stopAt !== null && qaAudio.currentTime >= qaPlayState.stopAt - 0.04) {
+      qaAudio.pause();
+      finishCurrentQaClip();
+    }
+  });
+
+  qaAudio.addEventListener("ended", () => {
+    finishCurrentQaClip();
   });
 
   function playBlobClip(fileUrl, startSec, endSec, seq, onDone) {

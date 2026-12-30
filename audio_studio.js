@@ -12,6 +12,7 @@
 
   // ---------- Estado de motor de audio (100% retrocompatible) ----------
   state.audioEngine = "studio"; // 'studio' (MP3 neuronal HD) | 'browser' (Web Speech mejorado)
+  state.audioAutoFollow = true; // Cambiar de pestaña automáticamente al seguir al profesor
 
   const _loadPrevAudio = loadState;
   loadState = function () {
@@ -23,13 +24,17 @@
       if (s.audioEngine === "studio" || s.audioEngine === "browser") {
         state.audioEngine = s.audioEngine;
       }
+      if (typeof s.audioAutoFollow === "boolean") {
+        state.audioAutoFollow = s.audioAutoFollow;
+      }
     } catch (e) {}
   };
 
   const _payloadPrevAudio = progressPayload;
   progressPayload = function () {
     return Object.assign(_payloadPrevAudio(), {
-      audioEngine: state.audioEngine
+      audioEngine: state.audioEngine,
+      audioAutoFollow: state.audioAutoFollow
     });
   };
 
@@ -94,6 +99,149 @@
     s = s.replace(/\//g, " o ").replace(/\s+,/g, ",").replace(/\s+/g, " ").trim();
     return s;
   }
+
+  // ---------- Motor Compartido de Sincronía Ponderada por Sílabas y Pausas ----------
+  function spokenWeight(text) {
+    const norm = normalizeSpeechTextJS(text);
+    if (!norm) return 1;
+    // Peso base = caracteres hablados normalizados + pausas naturales de puntuación
+    const punctStops = (norm.match(/[.!?]/g) || []).length * 14;
+    const punctMed = (norm.match(/[:;]/g) || []).length * 10;
+    const punctSoft = (norm.match(/,/g) || []).length * 6;
+    return Math.max(4, norm.length + punctStops + punctMed + punctSoft);
+  }
+
+  function splitSmartPhrases(text, maxLen = 88) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    const sents = clean.split(/(?<=[.!?;:])\s+/).filter(Boolean);
+    const out = [];
+    for (const s of sents) {
+      if (s.length <= maxLen) {
+        out.push(s);
+      } else {
+        // Preferir corte en comas si divide bien; si no, por palabras
+        const clauses = s.split(/(?<=,)\s+/).filter(Boolean);
+        let cur = "";
+        for (const cl of clauses) {
+          if ((cur + " " + cl).trim().length <= maxLen) {
+            cur = (cur + " " + cl).trim();
+          } else {
+            if (cur) out.push(cur);
+            if (cl.length <= maxLen) {
+              cur = cl;
+            } else {
+              const words = cl.split(" ");
+              let sub = "";
+              for (const w of words) {
+                if ((sub + " " + w).trim().length > maxLen && sub) {
+                  out.push(sub.trim());
+                  sub = w;
+                } else {
+                  sub = (sub + " " + w).trim();
+                }
+              }
+              cur = sub;
+            }
+          }
+        }
+        if (cur) out.push(cur);
+      }
+    }
+    return out;
+  }
+
+  function buildWeightedWindows(items, segStart, segEnd) {
+    if (!items || !items.length) return [];
+    const dur = Math.max(0.25, (Number(segEnd) || 0) - (Number(segStart) || 0));
+    const weights = items.map((it) => spokenWeight(typeof it === "string" ? it : it.text));
+    const sumW = weights.reduce((a, b) => a + b, 0) || 1;
+    let acc = Number(segStart) || 0;
+    return items.map((it, idx) => {
+      const share = (weights[idx] / sumW) * dur;
+      const t0 = acc;
+      const t1 = idx === items.length - 1 ? Number(segEnd) : acc + share;
+      acc = t1;
+      return typeof it === "string" ? { text: it, t0, t1, idx } : Object.assign({}, it, { t0, t1, idx });
+    });
+  }
+
+  function buildExactSpokenText(topic, segId) {
+    if (!topic) return "";
+    const pack = window.STUDY_PACK || {};
+    const q60 = topic.quick_60s || (pack.quick60s && pack.quick60s[topic.key]) || {};
+    const vis = (window.VISUAL_PACK && window.VISUAL_PACK[topic.key]) || {};
+    const kps = topic.key_points || [];
+    if (segId === "title") return `Clase guiada de ${topic.title}.`;
+    if (segId === "q60_simple") return `En palabras simples: ${q60.simple || ""}`;
+    if (segId === "q60_analogy") return `Piensa en esta analogía para no olvidarlo: ${q60.analogy || ""}`;
+    if (segId === "q60_trap") return `Atención, trampa típica de examen: ${q60.trap || ""}`;
+    if (segId === "q60_mnemonic") return `Regla rápida para memorizar: ${q60.mnemonic || ""}`;
+    if (segId === "diagram") {
+      return `Explicación del esquema visual, ${(vis.diagram && vis.diagram.title) || ""}. ${(vis.diagram && vis.diagram.narration) || ""}`;
+    }
+    if (segId === "story" && vis.story) {
+      return `Ejemplo de la vida real: ${vis.story.title}. ${vis.story.situation} ${(vis.story.steps || []).join(" ")} Clave de examen: ${vis.story.examKey}`;
+    }
+    if (segId && segId.startsWith("kp_")) {
+      const i = parseInt(segId.slice(3), 10) || 0;
+      const kp = kps[i];
+      if (kp) return `Punto clave número ${i + 1}: ${kp.title}. ${kp.desc}`;
+    }
+    return "";
+  }
+
+  function getStoryParts(topic) {
+    const vis = (window.VISUAL_PACK && window.VISUAL_PACK[topic.key]) || {};
+    const st = vis.story;
+    if (!st) return [];
+    const parts = [{ kind: "sit", stepIdx: -1, text: `Ejemplo de la vida real: ${st.title}. ${st.situation}` }];
+    (st.steps || []).forEach((step, idx) => {
+      parts.push({ kind: "step", stepIdx: idx, text: step });
+    });
+    if (st.examKey) {
+      parts.push({ kind: "exam", stepIdx: (st.steps || []).length, text: `Clave de examen: ${st.examKey}` });
+    }
+    return parts;
+  }
+
+  const _syncWindowCache = {};
+  function getSegPhraseWindows(topic, seg) {
+    const ck = `${topic.key}:${seg.seg}:${seg.start}:${seg.end}`;
+    if (!_syncWindowCache[ck]) {
+      const exact = buildExactSpokenText(topic, seg.seg);
+      const phrases = splitSmartPhrases(exact, 92);
+      _syncWindowCache[ck] = buildWeightedWindows(phrases, seg.start, seg.end);
+    }
+    return _syncWindowCache[ck];
+  }
+
+  function getStoryPartWindows(topic, seg) {
+    const ck = `story:${topic.key}:${seg.start}:${seg.end}`;
+    if (!_syncWindowCache[ck]) {
+      _syncWindowCache[ck] = buildWeightedWindows(getStoryParts(topic), seg.start, seg.end);
+    }
+    return _syncWindowCache[ck];
+  }
+
+  function pickAtTime(windows, curTime) {
+    if (!windows || !windows.length) return null;
+    for (let i = windows.length - 1; i >= 0; i--) {
+      if (curTime >= windows[i].t0 - 0.05) return windows[i];
+    }
+    return windows[0];
+  }
+
+  window.CYBER_SYNC_UTILS = {
+    spokenWeight,
+    splitSmartPhrases,
+    buildWeightedWindows,
+    buildExactSpokenText,
+    getStoryParts,
+    getSegPhraseWindows,
+    getStoryPartWindows,
+    pickAtTime
+  };
 
   function formatSec(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -199,24 +347,66 @@
     return segs.find((s) => s.seg === segId) || null;
   }
 
-  function highlightActiveStudioBlock(topicKey, segId, scrollIntoView = false) {
-    document.querySelectorAll(".tts-active-seg").forEach((el) => el.classList.remove("tts-active-seg"));
+  function highlightActiveStudioBlock(topicKey, segId, scrollIntoView = false, segPct = 0) {
+    document.querySelectorAll(".tts-active-seg").forEach((el) => {
+      if (el.getAttribute("data-tts-seg") !== segId) {
+        el.classList.remove("tts-active-seg");
+        const bar = el.querySelector(":scope > .tts-card-progress");
+        if (bar) bar.remove();
+      }
+    });
     if (!segId) return;
     const blockEl = document.querySelector(`[data-tts-seg="${segId}"]`);
     if (blockEl) {
       const det = blockEl.closest("details");
       if (det && !det.open) det.open = true;
       blockEl.classList.add("tts-active-seg");
+      if (segId !== "title") {
+        let bar = blockEl.querySelector(":scope > .tts-card-progress");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.className = "tts-card-progress";
+          bar.innerHTML = `<div class="tts-card-progress-fill"></div>`;
+          blockEl.appendChild(bar);
+        }
+        const fill = bar.firstElementChild;
+        if (fill) fill.style.width = `${Math.max(0, Math.min(100, segPct)).toFixed(1)}%`;
+      }
       if (scrollIntoView) {
         blockEl.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }
   }
 
+  function highlightStoryStepOnPage(topic, seg, curTime) {
+    const storyCard = document.querySelector('.story-card[data-tts-seg="story"]');
+    if (!storyCard) return;
+    const partWin = pickAtTime(getStoryPartWindows(topic, seg), curTime);
+    const sitEl = storyCard.querySelector(".story-sit");
+    const stepEls = storyCard.querySelectorAll(".story-steps li");
+    const keyEl = storyCard.querySelector(".example-takeaway");
+    if (sitEl) sitEl.classList.toggle("tts-sub-active", !!(partWin && partWin.kind === "sit"));
+    stepEls.forEach((li, i) => {
+      li.classList.toggle("tts-sub-active", !!(partWin && partWin.kind === "step" && partWin.stepIdx === i));
+    });
+    if (keyEl) keyEl.classList.toggle("tts-sub-active", !!(partWin && partWin.kind === "exam"));
+  }
+
+  window.toggleAudioAutoFollow = function () {
+    state.audioAutoFollow = !state.audioAutoFollow;
+    saveState();
+    const btn = document.getElementById("studio-autofollow-btn");
+    if (btn) {
+      btn.classList.toggle("active", !!state.audioAutoFollow);
+      btn.textContent = state.audioAutoFollow ? "🔄 Auto-seguir: ON" : "🔄 Auto-seguir: OFF";
+    }
+  };
+
   function syncStudioUI(topicKey) {
     if (state.view !== "topic" || state.activeTopicKey !== topicKey) return;
     const entry = getStudioEntry(topicKey);
-    if (!entry) return;
+    const found = findTopic(topicKey);
+    if (!entry || !found) return;
 
     const isLoaded = studioState.topicKey === topicKey;
     const isPlaying = isLoaded && !studioAudio.paused && !studioAudio.ended;
@@ -258,11 +448,36 @@
       const segChanged = studioState.activeSegId !== seg.seg;
       studioState.activeSegId = seg.seg;
       studioState.activeSegIdx = idx;
-      if (isPlaying) {
-        highlightActiveStudioBlock(topicKey, seg.seg, segChanged);
+
+      // Auto-cambiar de pestaña (Esencial <-> Ejemplos) al seguir al profesor en vivo!
+      if (isPlaying && segChanged && state.audioAutoFollow) {
+        if (seg.seg === "story" && state.topicStudioTab !== "ejemplos") {
+          state.topicStudioTab = "ejemplos";
+          renderMain();
+          setTimeout(() => {
+            highlightActiveStudioBlock(topicKey, seg.seg, true, 0);
+            highlightStoryStepOnPage(found.topic, seg, curTime);
+          }, 25);
+        } else if (seg.seg !== "story" && seg.seg !== "title" && state.topicStudioTab !== "esencial") {
+          state.topicStudioTab = "esencial";
+          renderMain();
+          setTimeout(() => highlightActiveStudioBlock(topicKey, seg.seg, true, 0), 25);
+        }
       }
+
+      const segPct = Math.max(0, Math.min(100, ((curTime - seg.start) / Math.max(0.25, seg.end - seg.start)) * 100));
+      if (isPlaying) {
+        highlightActiveStudioBlock(topicKey, seg.seg, segChanged, segPct);
+        if (seg.seg === "story") {
+          highlightStoryStepOnPage(found.topic, seg, curTime);
+        }
+      }
+
       const cap = document.getElementById("tts-live-caption");
       if (cap && segMeta && (isPlaying || curTime > 0.5)) {
+        const windows = getSegPhraseWindows(found.topic, seg);
+        const curWin = pickAtTime(windows, curTime);
+        const spokenPhrase = curWin ? curWin.text : segMeta.body || "";
         const isStoryTabNeeded = seg.seg === "story" && state.topicStudioTab !== "ejemplos";
         const isEsencialTabNeeded = seg.seg !== "story" && seg.seg !== "title" && state.topicStudioTab !== "esencial";
         const jumpHint = isStoryTabNeeded
@@ -270,7 +485,8 @@
           : isEsencialTabNeeded
           ? ` <button class="studio-inline-jump" onclick="setTopicStudioTab('esencial')">Ver bloque →</button>`
           : "";
-        cap.innerHTML = `<span class="studio-cap-tag">${escapeHtml(segMeta.label)}</span> ${escapeHtml(segMeta.body || "")}${jumpHint}`;
+        const phraseCounter = curWin && windows.length > 1 ? ` <span class="studio-cap-counter">(${curWin.idx + 1}/${windows.length})</span>` : "";
+        cap.innerHTML = `<span class="studio-cap-tag">${escapeHtml(segMeta.label)}</span> <span class="studio-cap-live">${escapeHtml(spokenPhrase)}</span>${phraseCounter}${jumpHint}`;
       }
     }
   }
@@ -371,11 +587,31 @@
     syncStudioUI(tk);
   });
 
+  let _studioRafId = null;
+  function studioTickLoop() {
+    if (studioState.topicKey && !studioAudio.paused && !studioAudio.ended) {
+      syncStudioUI(studioState.topicKey);
+      _studioRafId = requestAnimationFrame(studioTickLoop);
+    } else {
+      _studioRafId = null;
+    }
+  }
+
   studioAudio.addEventListener("play", () => {
+    if (studioState.topicKey) {
+      syncStudioUI(studioState.topicKey);
+      cancelAnimationFrame(_studioRafId);
+      _studioRafId = requestAnimationFrame(studioTickLoop);
+    }
+  });
+
+  studioAudio.addEventListener("seeked", () => {
     if (studioState.topicKey) syncStudioUI(studioState.topicKey);
   });
 
   studioAudio.addEventListener("pause", () => {
+    cancelAnimationFrame(_studioRafId);
+    _studioRafId = null;
     const tk = studioState.topicKey;
     if (tk) {
       const entry = getStudioEntry(tk);
@@ -862,6 +1098,7 @@
           </div>
 
           <div class="narrator-utility">
+            ${usingStudio ? `<button class="btn ${state.audioAutoFollow ? "btn-soft-cyan" : ""}" id="studio-autofollow-btn" style="padding:4px 9px; font-size:0.73rem;" onclick="toggleAudioAutoFollow()" title="Cambia automáticamente entre Esencial y Ejemplos siguiendo al profesor">${state.audioAutoFollow ? "🔄 Auto-seguir: ON" : "🔄 Auto-seguir: OFF"}</button>` : ""}
             <div class="font-size-pills" title="Tamaño de letra de lectura">
               <button onclick="setFontScale(${Math.max(90, (state.fontScale || 100) - 10)})">A-</button>
               <button onclick="setFontScale(100)">A</button>

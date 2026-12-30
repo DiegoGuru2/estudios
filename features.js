@@ -1729,10 +1729,10 @@ async function downloadStandaloneApp() {
       fetch("sync.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("redesign.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("audio_manifest.js?v=7").then((r) => r.text()).catch(() => ""),
-      fetch("audio_studio.js?v=8").then((r) => r.text()).catch(() => ""),
+      fetch("audio_studio.js?v=11").then((r) => r.text()).catch(() => ""),
       fetch("qa_audio_manifest.js?v=9").then((r) => r.text()).catch(() => ""),
-      fetch("test_audio.js?v=9").then((r) => r.text()).catch(() => ""),
-      fetch("video_classroom.js?v=9").then((r) => r.text()).catch(() => "")
+      fetch("test_audio.js?v=11").then((r) => r.text()).catch(() => ""),
+      fetch("video_classroom.js?v=11").then((r) => r.text()).catch(() => "")
     ]);
 
     const bodyClone = document.body.cloneNode(true);

@@ -1,8 +1,8 @@
-const CACHE_NAME = "cyberstudy-cache-v14";
+const CACHE_NAME = "cyberstudy-cache-v15";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=10",
+  "./styles.css?v=11",
   "./data.js?v=5",
   "./study_pack.js?v=5",
   "./diagrams.js?v=5",
@@ -13,10 +13,10 @@ const CORE_ASSETS = [
   "./sync.js?v=5",
   "./redesign.js?v=5",
   "./audio_manifest.js?v=7",
-  "./audio_studio.js?v=8",
+  "./audio_studio.js?v=11",
   "./qa_audio_manifest.js?v=9",
-  "./test_audio.js?v=9",
-  "./video_classroom.js?v=9",
+  "./test_audio.js?v=11",
+  "./video_classroom.js?v=11",
   "./manifest.json",
   "./assets/icon-192.png",
   "./assets/icon-512.png",

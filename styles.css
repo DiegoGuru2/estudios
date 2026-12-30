@@ -5019,3 +5019,53 @@ body.modal-lock {
     font-size: 0.72rem;
   }
 }
+
+/* Sincronía visual en vivo dentro de tarjetas, pasos de ejemplo y subtítulos (v4.3) */
+[data-tts-seg] {
+  position: relative;
+}
+.tts-card-progress {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(20, 184, 166, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+}
+.tts-card-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #14b8a6, #38bdf8, #6366f1);
+  border-radius: 999px;
+  transition: width 0.08s linear;
+}
+.studio-cap-live {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.studio-cap-counter {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+.story-card .story-sit.tts-sub-active,
+.story-card .story-steps li.tts-sub-active,
+.story-card .example-takeaway.tts-sub-active {
+  background: rgba(20, 184, 166, 0.16);
+  border-radius: 10px;
+  box-shadow: inset 3px 0 0 #14b8a6;
+  padding: 0.45rem 0.65rem;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.vc-story-sit.speaking {
+  color: #ffffff;
+  background: rgba(20, 184, 166, 0.2);
+  border: 1px solid rgba(45, 212, 191, 0.55);
+  border-radius: 10px;
+  padding: 0.45rem 0.75rem;
+  transition: all 0.25s ease;
+}

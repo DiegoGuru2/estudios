@@ -146,38 +146,23 @@
 
     const scenes = entry.segs.map((sg, i) => {
       let shortName = sg.seg;
-      let spokenText = "";
       let kind = sg.seg;
-      if (sg.seg === "title") {
-        shortName = "Intro del Tema";
-        spokenText = `Clase guiada de ${topic.title}.`;
-      } else if (sg.seg === "q60_simple") {
-        shortName = "Idea Central (60s)";
-        spokenText = q60.simple || "";
-      } else if (sg.seg === "q60_analogy") {
-        shortName = "Analogía Mental";
-        spokenText = q60.analogy || "";
-      } else if (sg.seg === "q60_trap") {
-        shortName = "⚠️ Trampa de Examen";
-        spokenText = q60.trap || "";
-      } else if (sg.seg === "q60_mnemonic") {
-        shortName = "🔑 Regla Rápida";
-        spokenText = q60.mnemonic || "";
-      } else if (sg.seg === "diagram") {
-        shortName = "🖼️ Diagrama Visual";
-        spokenText = (vis.diagram && vis.diagram.narration) || "";
-      } else if (sg.seg === "story") {
-        shortName = "🌟 Ejemplo Real";
-        spokenText = vis.story
-          ? `${vis.story.situation} ${(vis.story.steps || []).join(" ")} Clave de examen: ${vis.story.examKey}`
-          : "";
-      } else if (sg.seg.startsWith("kp_")) {
+      if (sg.seg === "title") shortName = "Intro del Tema";
+      else if (sg.seg === "q60_simple") shortName = "Idea Central (60s)";
+      else if (sg.seg === "q60_analogy") shortName = "Analogía Mental";
+      else if (sg.seg === "q60_trap") shortName = "⚠️ Trampa de Examen";
+      else if (sg.seg === "q60_mnemonic") shortName = "🔑 Regla Rápida";
+      else if (sg.seg === "diagram") shortName = "🖼️ Diagrama Visual";
+      else if (sg.seg === "story") shortName = "🌟 Ejemplo Real";
+      else if (sg.seg.startsWith("kp_")) {
         const kIdx = parseInt(sg.seg.slice(3), 10) || 0;
         const kp = kps[kIdx] || {};
         shortName = `Clave #${kIdx + 1}: ${(kp.title || "").slice(0, 26)}`;
-        spokenText = `${kp.title || ""}. ${kp.desc || ""}`;
         kind = "kp";
       }
+      const syncU = window.CYBER_SYNC_UTILS;
+      const phraseWindows = syncU ? syncU.getSegPhraseWindows(topic, sg) : [];
+      const storyWindows = sg.seg === "story" && syncU ? syncU.getStoryPartWindows(topic, sg) : [];
       return {
         idx: i,
         seg: sg.seg,
@@ -185,8 +170,8 @@
         start: sg.start,
         end: sg.end,
         shortName,
-        spokenText,
-        phrases: splitIntoPhrases(spokenText)
+        phraseWindows,
+        storyWindows
       };
     });
 
@@ -478,29 +463,31 @@
       });
     }
 
-    // 5. Iluminación progresiva de pasos en Escena 6 (Ejemplo Cotidiano)
-    if (scene.seg === "story") {
-      const stepEls = document.querySelectorAll("#vc-story-steps .vc-step-pill");
-      if (stepEls.length) {
-        const ratio = Math.max(0, Math.min(0.999, (cur - scene.start) / Math.max(1, scene.end - scene.start)));
-        const activeStep = Math.floor(ratio * stepEls.length);
-        if (activeStep !== vc.lastStepHighlight) {
-          vc.lastStepHighlight = activeStep;
-          stepEls.forEach((el, si) => {
-            el.classList.toggle("lit", si <= activeStep);
-            el.classList.toggle("current", si === activeStep);
-          });
-        }
+    // 5. Iluminación progresiva PONDERADA en Escena 6 (Escenario -> Paso 1 -> Paso 2 -> Paso 3 -> Clave de examen)
+    if (scene.seg === "story" && scene.storyWindows && scene.storyWindows.length) {
+      const syncU = window.CYBER_SYNC_UTILS;
+      const activePart = syncU ? syncU.pickAtTime(scene.storyWindows, cur) : null;
+      const keyTag = activePart ? `${activePart.kind}:${activePart.stepIdx}` : "";
+      if (keyTag !== vc.lastStepHighlight) {
+        vc.lastStepHighlight = keyTag;
+        const sitEl = document.querySelector(".vc-story-sit");
+        if (sitEl) sitEl.classList.toggle("speaking", !!(activePart && activePart.kind === "sit"));
+        const stepEls = document.querySelectorAll("#vc-story-steps .vc-step-pill");
+        stepEls.forEach((el, si) => {
+          const curStepIdx = activePart && activePart.kind !== "sit" ? activePart.stepIdx : -1;
+          el.classList.toggle("lit", curStepIdx >= 0 && si <= curStepIdx);
+          el.classList.toggle("current", curStepIdx >= 0 && si === curStepIdx);
+        });
       }
     }
 
-    // 6. Subtítulos CC cinéticos por frase proporcional al avance dentro de la escena
+    // 6. Subtítulos CC cinéticos con sincronía ponderada por sílabas/pausas y prefijo hablado exacto
     const ccEl = document.getElementById("vc-cc-bar");
-    if (ccEl && vc.showCC && scene.phrases.length) {
-      const ratio = Math.max(0, Math.min(0.999, (cur - scene.start) / Math.max(0.5, scene.end - scene.start)));
-      const pIdx = Math.min(scene.phrases.length - 1, Math.floor(ratio * scene.phrases.length));
-      const phrase = scene.phrases[pIdx];
-      if (ccEl.dataset.last !== phrase) {
+    if (ccEl && vc.showCC && scene.phraseWindows && scene.phraseWindows.length) {
+      const syncU = window.CYBER_SYNC_UTILS;
+      const curWin = syncU ? syncU.pickAtTime(scene.phraseWindows, cur) : scene.phraseWindows[0];
+      const phrase = curWin ? curWin.text : "";
+      if (phrase && ccEl.dataset.last !== phrase) {
         ccEl.dataset.last = phrase;
         ccEl.innerHTML = `<span>${escapeHtml(phrase)}</span>`;
       }
@@ -680,6 +667,10 @@
       openTopicTestModal(tk, "instant", false);
     }
   };
+
+  vidAudio.addEventListener("seeked", () => {
+    if (vc.open) updateVideoFrame();
+  });
 
   vidAudio.addEventListener("ended", () => {
     cancelAnimationFrame(vc.rafId);
