@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <script>
     try {
       const saved = JSON.parse(localStorage.getItem("unir_ciberseguridad_study_state_v1") || "{}");
@@ -61,7 +61,7 @@
     <header class="topbar">
       <div class="topbar-left">
         <button class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Abrir temario">
-          ☰ <span class="hide-xs">Temario</span>
+          ☰ <span class="hide-sm">Menú</span>
         </button>
         <div class="breadcrumb" id="breadcrumb"></div>
       </div>
@@ -70,16 +70,16 @@
           ⏱️ <span id="pomo-pill-time">25:00</span>
         </button>
         <span class="save-pill" id="save-pill" onclick="openSyncModal()" title="Haz clic para activar sincronización automática entre PC y Celular">💾 <span class="hide-lg">Local · ☁️</span></span>
-        <button class="btn btn-soft-amber" onclick="openEmailStrictView()" title="Enviar cronograma y misión diaria a dismardxy@gmail.com">
+        <button class="btn btn-soft-amber hide-sm-btn" onclick="openEmailStrictView()" title="Enviar cronograma y misión diaria a dismardxy@gmail.com">
           📧 <span class="hide-lg">Correo</span>
         </button>
         <button class="btn btn-soft-cyan" onclick="openScheduleView()" title="Cronograma día a día hasta los exámenes de febrero">
-          📅 <span class="hide-sm">Cronograma</span>
+          📅 <span class="hide-md-lbl">Cronograma</span>
         </button>
         <button class="btn btn-primary" onclick="openExamSimView()" title="Simulacro Oficial UNIR: 40% Test + 60% Desarrollo">
           🎓 <span class="hide-sm">Examen UNIR</span>
         </button>
-        <button class="btn" onclick="openInstallModal()" title="Instalar o descargar la aplicación en local">
+        <button class="btn hide-sm-btn" onclick="openInstallModal()" title="Instalar o descargar la aplicación en local">
           📲 <span class="hide-lg">App</span>
         </button>
         <button class="btn" onclick="toggleTheme()" title="Cambiar modo oscuro/claro" aria-label="Cambiar modo oscuro o claro">🌗</button>

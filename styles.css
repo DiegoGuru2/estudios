@@ -5011,12 +5011,12 @@ body.modal-lock {
     padding: 3px 9px;
   }
   .topbar {
-    gap: 0.35rem;
-    padding: 0 0.65rem;
+    gap: 0.45rem;
+    padding: 0.55rem 0.7rem;
   }
   .pomodoro-pill {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.72rem;
+    padding: 0.3rem 0.52rem;
+    font-size: 0.73rem;
   }
 }
 
@@ -5360,4 +5360,173 @@ body.modal-lock {
 .sync-toast.warn {
   background: #d97706;
   border-color: rgba(252, 211, 77, 0.65);
+}
+
+/* =====================================================================
+   v5.1 — RESPONSIVE TOPBAR & MOBILE LAYOUT SHIELD (0 solapamientos)
+   ===================================================================== */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+.main-wrapper {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.topbar {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 54px;
+  flex-wrap: nowrap;
+}
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.mobile-menu-btn {
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.topbar-actions > * {
+  flex-shrink: 0;
+}
+
+/* Portátil compacto (961px - 1140px con sidebar visible) */
+@media (max-width: 1140px) {
+  .hide-md-lbl {
+    display: none;
+  }
+  .topbar {
+    padding: 0.6rem 1rem;
+    gap: 0.55rem;
+  }
+}
+
+/* Tablet y Móvil (sidebar colapsable <= 960px) */
+@media (max-width: 960px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .topbar {
+    padding: 0.55rem 0.85rem;
+    gap: 0.5rem;
+  }
+  .topbar-actions {
+    gap: 0.35rem;
+  }
+  .topbar-actions .btn,
+  .topbar-actions .save-pill {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.78rem;
+  }
+}
+
+/* Smartphones (<= 640px): barra superior ultra limpia sin solapamientos */
+@media (max-width: 640px) {
+  .hide-sm,
+  .hide-sm-btn {
+    display: none !important;
+  }
+  .topbar {
+    padding: 0.5rem 0.65rem;
+    gap: 0.4rem;
+    min-height: 52px;
+  }
+  .mobile-menu-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 1.05rem;
+    border-radius: 9px;
+  }
+  .breadcrumb {
+    font-size: 0.76rem;
+  }
+  .topbar-actions {
+    gap: 0.32rem;
+  }
+  .topbar-actions .btn,
+  .topbar-actions .save-pill {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.48rem;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.86rem;
+    gap: 0;
+  }
+  .pomodoro-pill {
+    height: 34px;
+    padding: 0 0.52rem;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    gap: 0.25rem;
+  }
+  /* Pulido general móvil en tarjetas y pestañas */
+  .content-container {
+    padding: 0.9rem 0.72rem 2rem;
+  }
+  .studio-seg-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.4rem;
+    width: 100%;
+  }
+  .studio-seg-btn {
+    padding: 0.5rem 0.55rem;
+    font-size: 0.74rem;
+    text-align: center;
+    justify-content: center;
+  }
+  .pdf-boost-grid,
+  .pdf-figs-grid,
+  .vh-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Teléfonos muy compactos (<= 400px) */
+@media (max-width: 400px) {
+  .breadcrumb {
+    display: none;
+  }
+  .topbar {
+    padding: 0.45rem 0.5rem;
+    gap: 0.3rem;
+  }
+  .topbar-actions {
+    gap: 0.25rem;
+  }
+  .topbar-actions .btn,
+  .topbar-actions .save-pill {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 0.4rem;
+    font-size: 0.82rem;
+  }
+  .pomodoro-pill {
+    height: 32px;
+    padding: 0 0.45rem;
+    font-size: 0.69rem;
+  }
 }
