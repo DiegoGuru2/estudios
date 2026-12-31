@@ -12,8 +12,43 @@
   const SYNC_CFG_KEY = "cyberstudy_cloud_sync_cfg_v1";
   const GIST_FILENAME = "cyberstudy_progress_v1.json";
   const GIST_DESC = "CyberStudy Hub — Progreso Sincronizado (Privado)";
+  const PUBLIC_APP_URL = "https://estudios-ruby.vercel.app/";
   const GH_TOKEN_URL =
     "https://github.com/settings/tokens/new?scopes=gist&description=CyberStudy-Sync-PC-Celular";
+
+  function isLocalOrigin() {
+    const h = (location.hostname || "").toLowerCase();
+    return (
+      !location.protocol.startsWith("http") ||
+      h === "localhost" ||
+      h === "127.0.0.1" ||
+      h === "0.0.0.0" ||
+      h.startsWith("192.168.") ||
+      h.startsWith("10.")
+    );
+  }
+
+  function getMobileBaseUrl() {
+    if (isLocalOrigin()) return PUBLIC_APP_URL;
+    const p = location.pathname.endsWith("/") || location.pathname.endsWith(".html")
+      ? location.pathname
+      : location.pathname + "/";
+    return `${location.origin}${p}`;
+  }
+
+  function showSyncToast(msg, tone = "ok") {
+    let t = document.getElementById("sync-toast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "sync-toast";
+      t.className = "sync-toast";
+      document.body.appendChild(t);
+    }
+    t.className = `sync-toast show ${tone}`;
+    t.textContent = msg;
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 4200);
+  }
 
   let syncCfg = loadSyncCfg();
   let syncStatus = { state: syncCfg.token ? "idle" : "local", msg: "", lastAt: syncCfg.lastSyncAt || null };
@@ -68,6 +103,7 @@
     merged.planDone = mergeBoolMap(localData.planDone, remoteData.planDone);
     merged.openRubrics = mergeBoolMap(localData.openRubrics, remoteData.openRubrics);
     merged.studyDaysActive = mergeBoolMap(localData.studyDaysActive, remoteData.studyDaysActive);
+    merged.watchedVideos = mergeBoolMap(localData.watchedVideos, remoteData.watchedVideos);
     merged.pomoSessions = Math.max(Number(localData.pomoSessions || 0), Number(remoteData.pomoSessions || 0));
 
     // Respuestas de test: unir todas las materias/temas (prevalece el dispositivo más reciente en conflicto puntual)
@@ -374,10 +410,11 @@
           const merged = mergeProgress(progressPayload(), parsed.d, getLocalUpdatedAt(), parsed.t || Date.now());
           applyMergedProgress(merged, parsed.t || Date.now());
           history.replaceState(null, "", window.location.pathname + window.location.search);
-          setTimeout(() => alert("✅ ¡Progreso transferido y fusionado correctamente en este dispositivo!"), 250);
+          showSyncToast("✅ ¡Progreso transferido y fusionado en este dispositivo!", "ok");
         }
       } catch (e) {
         console.warn("Snapshot inválido:", e);
+        showSyncToast("⚠️ El enlace de progreso estaba incompleto o dañado.", "warn");
       }
     } else if (hash.startsWith("#cloudpair=")) {
       try {
@@ -388,14 +425,11 @@
           saveSyncCfg();
           history.replaceState(null, "", window.location.pathname + window.location.search);
           const ok = await syncWithCloud("both");
-          setTimeout(
-            () =>
-              alert(
-                ok
-                  ? "✅ ¡Dispositivo vinculado a tu Nube Privada! Tu progreso ahora se sincroniza automáticamente entre PC y Celular."
-                  : "⚠️ Se guardó la vinculación pero no se pudo conectar ahora. Pulsa ☁️ cuando tengas conexión."
-              ),
-            250
+          showSyncToast(
+            ok
+              ? "☁️ ¡Celular y PC vinculados en tiempo real! Todo tu avance se sincroniza automáticamente."
+              : "⚠️ Vinculación guardada; pulsa ☁️ cuando tengas conexión para sincronizar.",
+            ok ? "ok" : "warn"
           );
         }
       } catch (e) {}
@@ -448,45 +482,68 @@
     renderSyncModalBody();
   };
 
+  function buildMobilePairLink() {
+    const encoded = toBase64Url(new TextEncoder().encode(JSON.stringify({ token: syncCfg.token, gistId: syncCfg.gistId || "" })));
+    return `${getMobileBaseUrl()}#cloudpair=${encoded}`;
+  }
+
+  window.copyPublicVercelUrl = function () {
+    navigator.clipboard.writeText(PUBLIC_APP_URL).then(() => {
+      showSyncToast("✅ URL de Vercel copiada: " + PUBLIC_APP_URL, "ok");
+    });
+  };
+
   window.copyMobilePairLink = function () {
     if (!syncCfg.token) return alert("Primero conecta tu Nube Privada en el Paso 1.");
-    const encoded = toBase64Url(new TextEncoder().encode(JSON.stringify({ token: syncCfg.token, gistId: syncCfg.gistId || "" })));
-    const baseUrl = location.protocol.startsWith("http")
-      ? `${location.origin}${location.pathname}`
-      : "https://diegoguru2.github.io/estudios/";
-    const link = `${baseUrl}#cloudpair=${encoded}`;
+    const link = buildMobilePairLink();
     navigator.clipboard.writeText(link).then(() => {
-      alert("✅ Enlace privado de vinculación copiado. Ábrelo desde tu celular (envíatelo solo a ti mismo por correo o Mensajes Guardados) para vincularlo automáticamente en 1 toque.");
+      showSyncToast("✅ Enlace privado hacia Vercel copiado. Ábrelo en tu celular para vincularlo en 1 toque.", "ok");
     });
+  };
+
+  window.whatsappMobilePairLink = function () {
+    if (!syncCfg.token) return alert("Primero conecta tu Nube Privada en el Paso 1.");
+    const link = buildMobilePairLink();
+    const msg = `📱 Abre este enlace privado en tu celular para sincronizar CyberStudy (PC ↔ Celular) automáticamente:\n\n${link}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
   window.emailMobilePairLink = function () {
     if (!syncCfg.token) return alert("Primero conecta tu Nube Privada en el Paso 1.");
-    const encoded = toBase64Url(new TextEncoder().encode(JSON.stringify({ token: syncCfg.token, gistId: syncCfg.gistId || "" })));
-    const baseUrl = location.protocol.startsWith("http")
-      ? `${location.origin}${location.pathname}`
-      : "https://diegoguru2.github.io/estudios/";
-    const link = `${baseUrl}#cloudpair=${encoded}`;
+    const link = buildMobilePairLink();
     const to = (state.userEmail || "dismardxy@gmail.com").trim();
     const subject = "📱 Enlace privado para sincronizar CyberStudy en mi celular";
-    const body = `Abre este enlace en el navegador de tu celular (Chrome/Safari) para vincular automáticamente tu progreso de CyberStudy con tu computadora:\n\n${link}\n\n⚠️ Enlace privado personal: no lo compartas con nadie.`;
+    const body = `Abre este enlace en el navegador de tu celular (Chrome/Safari) para vincular automáticamente tu progreso de CyberStudy (${PUBLIC_APP_URL}) con tu computadora:\n\n${link}\n\n⚠️ Enlace privado personal: no lo compartas con nadie.`;
     window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_blank");
   };
 
   window.copyQuickSnapshotLink = async function () {
     const code = await encodeSnapshot(progressPayload());
-    const baseUrl = location.protocol.startsWith("http")
-      ? `${location.origin}${location.pathname}`
-      : "https://diegoguru2.github.io/estudios/";
-    const link = `${baseUrl}#snapshot=${encodeURIComponent(code)}`;
+    const link = `${getMobileBaseUrl()}#snapshot=${encodeURIComponent(code)}`;
     await navigator.clipboard.writeText(link);
-    alert("✅ Enlace rápido de progreso copiado (sin cuentas ni tokens). Ábrelo en tu celular o PC para transferir tu avance actual al instante.");
+    showSyncToast("✅ Enlace rápido a Vercel copiado. Ábrelo en tu celular para fusionar tu avance al instante.", "ok");
+  };
+
+  window.whatsappQuickSnapshotLink = async function () {
+    const code = await encodeSnapshot(progressPayload());
+    const link = `${getMobileBaseUrl()}#snapshot=${encodeURIComponent(code)}`;
+    const msg = `📲 Mi avance actual de CyberStudy UNIR (abre este enlace en el celular para sincronizarlo):\n\n${link}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  window.emailQuickSnapshotLink = async function () {
+    const code = await encodeSnapshot(progressPayload());
+    const link = `${getMobileBaseUrl()}#snapshot=${encodeURIComponent(code)}`;
+    const to = (state.userEmail || "dismardxy@gmail.com").trim();
+    const subject = "📲 Mi progreso actual de CyberStudy UNIR (Abrir en celular)";
+    const body = `Abre este enlace en tu celular para cargar y fusionar todo tu progreso actual en ${PUBLIC_APP_URL}:\n\n${link}`;
+    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_blank");
   };
 
   window.copyQuickSnapshotCode = async function () {
     const code = await encodeSnapshot(progressPayload());
     await navigator.clipboard.writeText(code);
-    alert("✅ Código de progreso copiado. Pégalo en el otro dispositivo y pulsa «Importar código».");
+    showSyncToast("✅ Código de progreso copiado. Pégalo en el otro dispositivo y pulsa «Importar y Fusionar».", "ok");
   };
 
   window.importQuickSnapshotCode = async function () {
@@ -530,37 +587,57 @@
     if (!body) return;
     const connected = !!syncCfg.token;
     const hhmm = formatTimeHHMM(syncStatus.lastAt);
+    const localNote = isLocalOrigin()
+      ? `<div class="sync-vercel-banner">
+           <div>
+             <strong>🌐 App Web Móvil y PC configurada en Vercel:</strong>
+             <a href="${PUBLIC_APP_URL}" target="_blank" rel="noopener">${PUBLIC_APP_URL}</a>
+             <small>Todos los enlaces de vinculación y progreso que generes aquí apuntan automáticamente a tu web de Vercel para abrirse directo en tu celular.</small>
+           </div>
+           <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+             <a class="btn btn-soft-cyan" style="text-decoration:none; padding:4px 10px; font-size:0.75rem;" href="${PUBLIC_APP_URL}" target="_blank" rel="noopener">🚀 Abrir Vercel</a>
+             <button class="btn" style="padding:4px 10px; font-size:0.75rem;" onclick="copyPublicVercelUrl()">📋 Copiar URL</button>
+           </div>
+         </div>`
+      : `<div class="sync-vercel-banner">
+           <div>
+             <strong>📱 Web Móvil Activa:</strong> <code>${escapeHtml(getMobileBaseUrl())}</code>
+             <small>En celular: toca <em>Menú (⋮) → Instalar aplicación</em> (Android) o <em>Compartir → Añadir a pantalla de inicio</em> (iPhone) para tenerla como app.</small>
+           </div>
+         </div>`;
 
     body.innerHTML = `
+      ${localNote}
       <p id="cloud-sync-status-line" style="font-size:0.86rem; font-weight:700; margin-bottom:0.9rem;">
         ${
           connected
             ? `<span style="color:var(--accent-emerald)">● Conectado a tu Nube Privada GitHub · Última sync: ${hhmm || "ahora"} (${getDeviceLabel()})</span>`
-            : `<span style="color:var(--accent-amber)">● Actualmente en modo solo local — activa la nube abajo para sincronizar PC y Celular automáticamente</span>`
+            : `<span style="color:var(--accent-amber)">● Actualmente en modo solo local — conecta la Nube abajo o envía un enlace rápido a ${PUBLIC_APP_URL}</span>`
         }
       </p>
 
       <div class="install-options-list">
         <div class="install-option-item" style="flex-direction:column; align-items:stretch; gap:0.75rem;">
           <div>
-            <h4>1. ☁️ Nube Privada Automática en Tiempo Real (Recomendado · 100% Gratis)</h4>
-            <p style="max-width:none;">Guarda tu avance en un <strong>GitHub Gist privado</strong> de tu propia cuenta. Cada test respondido, tarea del cronograma, apunte o pausa del narrador se sincroniza automáticamente entre tu <strong>computadora</strong> y tu <strong>celular</strong> (con fusión inteligente si estudias sin Internet).</p>
+            <h4>1. ☁️ Sincronización Automática en Tiempo Real PC ↔ Celular (Recomendado · Gratis)</h4>
+            <p style="max-width:none;">Guarda tu avance en un <strong>GitHub Gist privado</strong> de tu propia cuenta. Todo lo que hagas en <strong>${PUBLIC_APP_URL}</strong> desde tu celular o desde tu PC (tests, cronograma, apuntes, videos vistos y audio) se sincroniza automáticamente en ambos dispositivos.</p>
           </div>
           ${
             connected
               ? `
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
               <button class="btn btn-primary" onclick="triggerManualCloudSync()">🔄 Sincronizar ahora</button>
-              <button class="btn btn-success" onclick="emailMobilePairLink()">📧 Enviar enlace a mi celular (${escapeHtml(state.userEmail || "dismardxy@gmail.com")})</button>
+              <button class="btn btn-success" onclick="whatsappMobilePairLink()">💬 Enviar enlace a mi WhatsApp</button>
+              <button class="btn btn-soft-cyan" onclick="emailMobilePairLink()">📧 Enviar a mi Gmail (${escapeHtml(state.userEmail || "dismardxy@gmail.com")})</button>
               <button class="btn" onclick="copyMobilePairLink()">📋 Copiar enlace móvil</button>
               <button class="btn" style="color:var(--accent-rose); border-color:rgba(244,63,94,0.4);" onclick="disconnectCloudSync()">🔌 Desconectar</button>
             </div>
-            <small style="color:var(--text-muted)">💡 En tu celular solo abre el enlace que te enviaste (o pega el mismo token) y quedará sincronizado para siempre. Gist ID: <code>${escapeHtml(syncCfg.gistId || "pendiente")}</code></small>
+            <small style="color:var(--text-muted)">💡 Abre ese enlace en tu celular (${PUBLIC_APP_URL}) una sola vez y quedará sincronizado para siempre. Gist ID: <code>${escapeHtml(syncCfg.gistId || "pendiente")}</code></small>
           `
               : `
             <ol class="story-steps" style="font-size:0.82rem; margin-top:0;">
-              <li>Haz clic en <a href="${GH_TOKEN_URL}" target="_blank" rel="noopener" style="color:var(--accent-cyan); font-weight:700;">Crear Token GitHub Gist (1 clic)</a> (ya viene marcado solo el permiso <code>gist</code>), pon vencimiento «90 days» y pulsa <strong>Generate token</strong>.</li>
-              <li>Pega el token aquí abajo y pulsa <strong>Conectar Nube</strong>. Después te dará un enlace de 1 clic para vincular tu celular.</li>
+              <li>Haz clic en <a href="${GH_TOKEN_URL}" target="_blank" rel="noopener" style="color:var(--accent-cyan); font-weight:700;">Crear Token GitHub Gist (1 clic)</a> (ya viene marcado solo el permiso <code>gist</code>), elige vencimiento «90 days» y pulsa <strong>Generate token</strong>.</li>
+              <li>Pega el token aquí abajo y pulsa <strong>Conectar Nube</strong>. Al instante aparecerán los botones para enviarte el enlace de 1 toque por <strong>WhatsApp</strong> o <strong>Gmail</strong> directo a <code>${PUBLIC_APP_URL}</code>.</li>
             </ol>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
               <input id="gh-sync-token-input" type="password" class="gl-search" placeholder="Pega aquí tu token ghp_... o github_pat_..." />
@@ -572,18 +649,20 @@
 
         <div class="install-option-item" style="flex-direction:column; align-items:stretch; gap:0.65rem;">
           <div>
-            <h4>2. ⚡ Transferencia Rápida Sin Cuenta (Enlace / Código de Progreso)</h4>
-            <p style="max-width:none;">¿No quieres crear token ahora? Copia tu progreso comprimido en un enlace o código y ábrelo en tu celular o PC: se <strong>fusiona</strong> sin borrar nada.</p>
+            <h4>2. ⚡ Pasar Avance al Celular SIN Token ni Cuenta (Enlace Directo a Vercel)</h4>
+            <p style="max-width:none;">Envía tu progreso actual en un enlace hacia <strong>${PUBLIC_APP_URL}</strong> por WhatsApp o correo: al abrirlo en el celular se <strong>fusiona automáticamente</strong> sin borrar nada.</p>
           </div>
           <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-            <button class="btn btn-soft-cyan" onclick="copyQuickSnapshotLink()">🔗 Copiar Enlace de Progreso</button>
+            <button class="btn btn-success" onclick="whatsappQuickSnapshotLink()">💬 Enviar al Celular (WhatsApp)</button>
+            <button class="btn btn-soft-cyan" onclick="emailQuickSnapshotLink()">📧 Enviar a mi Gmail</button>
+            <button class="btn" onclick="copyQuickSnapshotLink()">🔗 Copiar Enlace Vercel</button>
             <button class="btn" onclick="copyQuickSnapshotCode()">📋 Copiar Código</button>
-            <button class="btn" onclick="exportProgress()">💾 Archivo .json</button>
+            <button class="btn" onclick="exportProgress()">💾 .json</button>
             <button class="btn" onclick="importProgress()">📂 Cargar .json</button>
           </div>
           <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
             <input id="quick-snap-input" type="text" class="gl-search" placeholder="Pega aquí un código CSZ1:... o enlace #snapshot=..." />
-            <button class="btn btn-success" onclick="importQuickSnapshotCode()">📥 Importar y Fusionar</button>
+            <button class="btn btn-primary" onclick="importQuickSnapshotCode()">📥 Importar y Fusionar</button>
           </div>
         </div>
       </div>
@@ -606,13 +685,17 @@
     }
   };
 
-  // Arranque y auto-sincronización al volver a la pestaña o recuperar red
+  // Arranque y auto-sincronización al volver a la pestaña, recibir hash o recuperar red
   window.addEventListener("DOMContentLoaded", () => {
     updateSyncPillUI();
-    checkIncomingHashSync();
+    setTimeout(checkIncomingHashSync, 90);
     if (syncCfg.token) {
       setTimeout(() => syncWithCloud("both"), 400);
     }
+  });
+
+  window.addEventListener("hashchange", () => {
+    checkIncomingHashSync();
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -625,5 +708,5 @@
 
   setInterval(() => {
     if (!document.hidden && syncCfg.token) syncWithCloud("both");
-  }, 90000);
+  }, 60000);
 })();

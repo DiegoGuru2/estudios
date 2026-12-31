@@ -1107,7 +1107,8 @@ function enviarMisionDiaria() {
           \${dia.tasks.map(t => "<li style='margin-bottom:6px;'>" + t + "</li>").join("")}
         </ol>
       </div>
-      <p style="color:#fbbf24;font-weight:700;margin:0;">⏰ Próximo examen: \${prox.name} (\${prox.label}) — Faltan \${diasFaltan} días.</p>
+      <p style="color:#fbbf24;font-weight:700;margin:0 0 12px;">⏰ Próximo examen: \${prox.name} (\${prox.label}) — Faltan \${diasFaltan} días.</p>
+      <p style="margin:0;"><a href="https://estudios-ruby.vercel.app/" style="display:inline-block;background:#0d9488;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:700;">🚀 Abrir CyberStudy (PC y Celular)</a></p>
     </div>\`;
 
   MailApp.sendEmail({

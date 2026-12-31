@@ -5307,3 +5307,57 @@ body.modal-lock {
 .pdf-sec-body p:last-child {
   margin-bottom: 0;
 }
+
+/* Banner Vercel y Toast de Sincronización PC <-> Celular */
+.sync-vercel-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.14), rgba(99, 102, 241, 0.12));
+  border: 1px solid rgba(45, 212, 191, 0.4);
+  margin-bottom: 0.9rem;
+  font-size: 0.82rem;
+}
+.sync-vercel-banner a {
+  color: var(--accent-cyan);
+  font-weight: 700;
+  margin-left: 4px;
+}
+.sync-vercel-banner small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 3px;
+  font-size: 0.74rem;
+}
+.sync-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%) translateY(20px);
+  z-index: 1200;
+  padding: 0.75rem 1.25rem;
+  border-radius: 12px;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(94, 234, 212, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  max-width: min(92vw, 540px);
+  text-align: center;
+}
+.sync-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.sync-toast.warn {
+  background: #d97706;
+  border-color: rgba(252, 211, 77, 0.65);
+}
