@@ -1774,7 +1774,7 @@ async function downloadStandaloneApp() {
       fetch("diagrams.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("planner.js?v=5").then((r) => r.text()).catch(() => ""),
       fetch("studio.js?v=14").then((r) => r.text()).catch(() => ""),
-      fetch("sync.js?v=14").then((r) => r.text()).catch(() => ""),
+      fetch("sync.js?v=16").then((r) => r.text()).catch(() => ""),
       fetch("redesign.js?v=13").then((r) => r.text()).catch(() => ""),
       fetch("audio_manifest.js?v=7").then((r) => r.text()).catch(() => ""),
       fetch("audio_studio.js?v=11").then((r) => r.text()).catch(() => ""),

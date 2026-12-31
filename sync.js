@@ -54,7 +54,35 @@
   let syncStatus = { state: syncCfg.token ? "idle" : "local", msg: "", lastAt: syncCfg.lastSyncAt || null };
   let pushTimer = null;
   let isSyncing = false;
+  let pendingResync = false;
   let suppressNextPush = false;
+
+  // ---------- Metadatos de Reinicio (Tombstones) para evitar resurrección desde la nube ----------
+  state.topicResetAt = state.topicResetAt || {}; // { [topicKey]: epochMs }
+  state.topicAnswerAt = state.topicAnswerAt || {}; // { [topicKey]: epochMs }
+  state.globalResetAt = Number(state.globalResetAt || 0);
+
+  const _loadPrevSyncMeta = loadState;
+  loadState = function () {
+    _loadPrevSyncMeta();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      state.topicResetAt = s.topicResetAt && typeof s.topicResetAt === "object" ? s.topicResetAt : {};
+      state.topicAnswerAt = s.topicAnswerAt && typeof s.topicAnswerAt === "object" ? s.topicAnswerAt : {};
+      state.globalResetAt = Number(s.globalResetAt || 0);
+    } catch (e) {}
+  };
+
+  const _payloadPrevSyncMeta = progressPayload;
+  progressPayload = function () {
+    return Object.assign(_payloadPrevSyncMeta(), {
+      topicResetAt: state.topicResetAt || {},
+      topicAnswerAt: state.topicAnswerAt || {},
+      globalResetAt: Number(state.globalResetAt || 0)
+    });
+  };
 
   function loadSyncCfg() {
     try {
@@ -91,31 +119,84 @@
     return out;
   }
 
+  function mergeMaxTsMap(a, b) {
+    const out = Object.assign({}, a || {});
+    for (const [k, v] of Object.entries(b || {})) {
+      const nv = Number(v || 0);
+      if (nv > Number(out[k] || 0)) out[k] = nv;
+    }
+    return out;
+  }
+
   function mergeProgress(localData, remoteData, localTs, remoteTs) {
     if (!remoteData || typeof remoteData !== "object") return localData;
+
+    const lGlobalReset = Number(localData.globalResetAt || 0);
+    const rGlobalReset = Number(remoteData.globalResetAt || 0);
+    const maxGlobalReset = Math.max(lGlobalReset, rGlobalReset);
+
+    // Si un dispositivo hizo Reinicio Total más reciente que la última actividad del otro, NO resucitar datos viejos
+    if (lGlobalReset > 0 && lGlobalReset >= rGlobalReset && (remoteTs || 0) <= lGlobalReset) {
+      return Object.assign({}, localData, { globalResetAt: maxGlobalReset });
+    }
+    if (rGlobalReset > 0 && rGlobalReset > lGlobalReset && (localTs || 0) <= rGlobalReset) {
+      return Object.assign({}, remoteData, { globalResetAt: maxGlobalReset });
+    }
+
     const remoteNewer = (remoteTs || 0) >= (localTs || 0);
     const newer = remoteNewer ? remoteData : localData;
     const older = remoteNewer ? localData : remoteData;
 
     const merged = Object.assign({}, older, newer);
+    merged.globalResetAt = maxGlobalReset;
+    merged.topicResetAt = mergeMaxTsMap(localData.topicResetAt, remoteData.topicResetAt);
+    merged.topicAnswerAt = mergeMaxTsMap(localData.topicAnswerAt, remoteData.topicAnswerAt);
+
     merged.completedTopics = mergeBoolMap(localData.completedTopics, remoteData.completedTopics);
-    merged.examSubmitted = mergeBoolMap(localData.examSubmitted, remoteData.examSubmitted);
     merged.planDone = mergeBoolMap(localData.planDone, remoteData.planDone);
     merged.openRubrics = mergeBoolMap(localData.openRubrics, remoteData.openRubrics);
     merged.studyDaysActive = mergeBoolMap(localData.studyDaysActive, remoteData.studyDaysActive);
     merged.watchedVideos = mergeBoolMap(localData.watchedVideos, remoteData.watchedVideos);
     merged.pomoSessions = Math.max(Number(localData.pomoSessions || 0), Number(remoteData.pomoSessions || 0));
 
-    // Respuestas de test: unir todas las materias/temas (prevalece el dispositivo más reciente en conflicto puntual)
+    // Respuestas de test y estado de entrega: respetar reinicios por tema (topicResetAt) sin resucitar respuestas borradas!
     const ua = {};
+    const examSub = {};
     const allTopics = new Set([
       ...Object.keys(localData.userAnswers || {}),
-      ...Object.keys(remoteData.userAnswers || {})
+      ...Object.keys(remoteData.userAnswers || {}),
+      ...Object.keys(localData.examSubmitted || {}),
+      ...Object.keys(remoteData.examSubmitted || {}),
+      ...Object.keys(merged.topicResetAt || {})
     ]);
     for (const tk of allTopics) {
-      ua[tk] = Object.assign({}, (older.userAnswers || {})[tk], (newer.userAnswers || {})[tk]);
+      const resetAt = Math.max(Number((merged.topicResetAt || {})[tk] || 0), maxGlobalReset);
+      const lHas = !!(localData.userAnswers && localData.userAnswers[tk] && Object.keys(localData.userAnswers[tk]).length);
+      const rHas = !!(remoteData.userAnswers && remoteData.userAnswers[tk] && Object.keys(remoteData.userAnswers[tk]).length);
+      const lAnsAt = Number((localData.topicAnswerAt || {})[tk] || (lHas ? localTs || 0 : 0));
+      const rAnsAt = Number((remoteData.topicAnswerAt || {})[tk] || (rHas ? remoteTs || 0 : 0));
+
+      const localValid = lHas && (!resetAt || lAnsAt > resetAt);
+      const remoteValid = rHas && (!resetAt || rAnsAt > resetAt);
+
+      if (localValid && remoteValid) {
+        ua[tk] = Object.assign({}, (older.userAnswers || {})[tk], (newer.userAnswers || {})[tk]);
+        if ((localData.examSubmitted && localData.examSubmitted[tk]) || (remoteData.examSubmitted && remoteData.examSubmitted[tk])) {
+          examSub[tk] = true;
+        }
+      } else if (localValid) {
+        ua[tk] = Object.assign({}, localData.userAnswers[tk]);
+        if (localData.examSubmitted && localData.examSubmitted[tk]) examSub[tk] = true;
+      } else if (remoteValid) {
+        ua[tk] = Object.assign({}, remoteData.userAnswers[tk]);
+        if (remoteData.examSubmitted && remoteData.examSubmitted[tk]) examSub[tk] = true;
+      } else {
+        // Ambos anteriores al reinicio (o vacíos): mantener limpio sin resucitar respuestas viejas ni examSubmitted
+        delete merged.topicAnswerAt[tk];
+      }
     }
     merged.userAnswers = ua;
+    merged.examSubmitted = examSub;
 
     // Repaso espaciado (SRS): conservar por pregunta el registro más reciente
     const srs = {};
@@ -155,6 +236,10 @@
       if (typeof idbSave === "function") idbSave(stamped);
       loadState();
       renderAll();
+      if (typeof window.renderTestModalHook === "function") {
+        const tm = document.getElementById("test-studio-modal");
+        if (tm && tm.classList.contains("open")) window.renderTestModalHook();
+      }
     } finally {
       suppressNextPush = false;
     }
@@ -271,7 +356,10 @@
       updateSyncPillUI();
       return false;
     }
-    if (isSyncing) return false;
+    if (isSyncing) {
+      pendingResync = true;
+      return false;
+    }
     isSyncing = true;
     syncStatus.state = "syncing";
     updateSyncPillUI();
@@ -290,6 +378,9 @@
       const localTs = getLocalUpdatedAt() || Date.now();
       const remoteData = remoteEnvelope && remoteEnvelope.data ? remoteEnvelope.data : null;
       const remoteTs = remoteEnvelope && remoteEnvelope.updatedAt ? Number(remoteEnvelope.updatedAt) : 0;
+      if (remoteTs > Number(syncCfg.lastRemoteTs || 0)) {
+        syncCfg.lastRemoteTs = remoteTs;
+      }
 
       const merged = remoteData ? mergeProgress(localData, remoteData, localTs, remoteTs) : localData;
 
@@ -327,6 +418,10 @@
       return false;
     } finally {
       isSyncing = false;
+      if (pendingResync) {
+        pendingResync = false;
+        setTimeout(() => syncWithCloud("both"), 150);
+      }
     }
   }
 
@@ -350,6 +445,82 @@
     scheduleCloudPush();
     updateSyncPillUI();
   };
+
+  // Hooks de marca temporal en respuestas y reinicios (impide resurrección de respuestas viejas desde Gist!)
+  function stampTopicAnswer(tk) {
+    if (!tk) return;
+    state.topicAnswerAt = state.topicAnswerAt || {};
+    const minNext = Math.max(Date.now(), Number((state.topicResetAt || {})[tk] || 0) + 1, Number(state.globalResetAt || 0) + 1);
+    state.topicAnswerAt[tk] = minNext;
+  }
+
+  if (typeof answerQuestion === "function") {
+    const _origAnswerQSync = answerQuestion;
+    answerQuestion = function (topicKey, qNum, letter) {
+      stampTopicAnswer(topicKey);
+      return _origAnswerQSync(topicKey, qNum, letter);
+    };
+  }
+
+  if (typeof submitTopicExam === "function") {
+    const _origSubmitExamSync = submitTopicExam;
+    submitTopicExam = function (topicKey) {
+      stampTopicAnswer(topicKey);
+      return _origSubmitExamSync(topicKey);
+    };
+  }
+
+  if (typeof answerSimulacro === "function") {
+    const _origAnswerSimSync = answerSimulacro;
+    answerSimulacro = function (i, letter) {
+      try {
+        const qid = state.simulacro && state.simulacro.qids && state.simulacro.qids[i];
+        if (qid && qid.includes(":")) stampTopicAnswer(qid.split(":")[0]);
+      } catch (e) {}
+      return _origAnswerSimSync(i, letter);
+    };
+  }
+
+  if (typeof resetTopicTest === "function") {
+    const _origResetTopicSync = resetTopicTest;
+    resetTopicTest = function (topicKey) {
+      state.topicResetAt = state.topicResetAt || {};
+      state.topicAnswerAt = state.topicAnswerAt || {};
+      // Superar incluso posibles desfases de reloj con el último snapshot remoto
+      const resetTs = Math.max(Date.now(), Number(syncCfg.lastRemoteTs || 0) + 1000, Number(state.topicAnswerAt[topicKey] || 0) + 1);
+      state.topicResetAt[topicKey] = resetTs;
+      delete state.topicAnswerAt[topicKey];
+      const res = _origResetTopicSync(topicKey);
+      if (syncCfg.token) {
+        clearTimeout(pushTimer);
+        syncWithCloud("both");
+      }
+      return res;
+    };
+  }
+
+  if (typeof resetAllProgress === "function") {
+    const _origResetAllSync = resetAllProgress;
+    resetAllProgress = function () {
+      const res = _origResetAllSync();
+      // Confirmar que el usuario aceptó el confirm() y se vaciaron las respuestas
+      if (Object.keys(state.userAnswers || {}).length === 0 && Object.keys(state.completedTopics || {}).length === 0) {
+        const resetTs = Math.max(Date.now(), Number(syncCfg.lastRemoteTs || 0) + 1000);
+        state.globalResetAt = resetTs;
+        state.topicResetAt = {};
+        state.topicAnswerAt = {};
+        saveState();
+        if (syncCfg.token) {
+          clearTimeout(pushTimer);
+          syncWithCloud("both");
+        }
+      }
+      return res;
+    };
+  }
+
+  // Exponer mergeProgress solo para diagnósticos/pruebas unitarias
+  window.__cyberMergeProgress = mergeProgress;
 
   // ---------- Transferencia Instantánea sin Cuenta (Snapshot Comprimido #snapshot=) ----------
   function toBase64Url(bytes) {

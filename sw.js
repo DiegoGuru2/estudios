@@ -1,4 +1,4 @@
-const CACHE_NAME = "cyberstudy-cache-v19";
+const CACHE_NAME = "cyberstudy-cache-v20";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -10,7 +10,7 @@ const CORE_ASSETS = [
   "./features.js?v=13",
   "./planner.js?v=5",
   "./studio.js?v=14",
-  "./sync.js?v=14",
+  "./sync.js?v=16",
   "./redesign.js?v=13",
   "./audio_manifest.js?v=7",
   "./audio_studio.js?v=11",
